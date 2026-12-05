@@ -20,6 +20,7 @@ Gegen Spam: unsichtbares Fallen-Feld für Bots und höchstens 8 Gast-Kommentare 
 - **Shotliste**: zeigt, welche Fotos für die Karte noch fehlen (fertiges Gericht, Zutaten, jeder Schritt), dazu der Reel-Ablauf (Uhr → Tür → Laden-Schwenk → Tisch → Tüte → Küche → Ergebnis) und Clips pro Schritt, jeweils mit Tipps zu Format und Länge.
 - **Mehrere Fotos/Videos pro Schritt** mit kurzem Kommentar und frei wählbarer Reihenfolge (Bild antippen → Kommentar, „← früher / später →“). In der Ansicht laufen sie als Diashow, die sich anhalten lässt.
 - **Fotos** werden vor dem Hochladen auf max. 2400 px verkleinert. **Videos** gehen in Häppchen hoch (klappt trotz kleiner PHP-Upload-Grenze und setzt nach Funkloch fort).
+- **Video-Export (Test)**: schneidet Clips und Fotos eines Rezepts direkt im Browser (ffmpeg.wasm) zu einem stummen Hochformat-Video 9:16 zusammen, mit eingeblendeten Kommentaren und „Schritt N“. Beim ersten Mal lädt der Browser ca. 31 MB von unpkg.com. Am Computer deutlich schneller als am Handy.
 - **Rezeptkarte drucken**: erzeugt die Karte im bekannten Layout mit den hochgeladenen Fotos und einem QR-Code zum Video-Link.
 - **Installationshinweis auf Handys**: zeigt je nach Gerät, wie man Food Box als App auf den Startbildschirm legt (Android: Knopf „Installieren“, iPhone: Anleitung über „Teilen“, Instagram-/Facebook-Browser: Hinweis, im richtigen Browser zu öffnen). „Später“ blendet ihn für 14 Tage aus.
 - **Vollständigkeits-Check** pro Rezept (Preise, kcal, Fotos, Video-Link …).

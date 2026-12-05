@@ -139,6 +139,7 @@ const routes = [
   [/^#\/freigaben$/, viewPending],
   [/^#\/nutzer$/, viewUsers],
   [/^#\/konto$/, viewAccount],
+  [/^#\/video(?:\/(\d+))?$/, (m) => viewVideo(m[1] ? +m[1] : null)],
 ];
 let leaveGuard = null;
 let currentHash = '';
@@ -187,12 +188,29 @@ function renderNav(hash) {
   const links = [['#/', 'Rezepte']];
   if (!S.me) links.push(['#/login', 'Anmelden']);
   else {
-  if (isAnleger()) links.push(['#/freigaben', S.pending ? `Freigaben (${S.pending})` : 'Freigaben'], ['#/preise', 'Preise'], ['#/nutzer', 'Nutzer']);
+  if (isAnleger()) links.push(['#/video', 'Video'], ['#/freigaben', S.pending ? `Freigaben (${S.pending})` : 'Freigaben'], ['#/preise', 'Preise'], ['#/nutzer', 'Nutzer']);
   links.push(['#/konto', S.me.name.split(' ')[0]]);
   }
+  const active = (href) => hash === href || (href === '#/' && hash.startsWith('#/r/')) || (href === '#/video' && hash.startsWith('#/video/'));
   document.getElementById('nav').replaceChildren(...links.map(([href, label]) =>
-    h('a', { href, class: (hash === href || (href === '#/' && hash.startsWith('#/r/'))) ? 'active' : '' }, label)));
+    h('a', { href, class: active(href) ? 'active' : '' }, label)));
+  setMenu(false);
+  // Hamburger nur, wenn mehr als zwei Punkte im Menü stehen; ob er sichtbar ist, regelt das CSS je nach Breite
+  document.getElementById('topbar').classList.toggle('has-menu', links.length > 2);
+  if (S.pending && isAnleger()) document.getElementById('menubtn').dataset.dot = '1'; else delete document.getElementById('menubtn').dataset.dot;
 }
+// Hamburger-Menü für schmale Bildschirme
+function setMenu(open) {
+  const bar = document.getElementById('topbar'), btn = document.getElementById('menubtn');
+  bar.classList.toggle('menu-open', open);
+  btn.setAttribute('aria-expanded', String(open));
+  btn.textContent = open ? '✕' : '☰';
+}
+document.getElementById('menubtn').addEventListener('click', (e) => {
+  e.stopPropagation(); setMenu(!document.getElementById('topbar').classList.contains('menu-open'));
+});
+document.addEventListener('click', (e) => { if (!e.target.closest('#topbar')) setMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
 window.addEventListener('hashchange', render);
 
 // ============================================================ Anmeldung
@@ -697,6 +715,7 @@ async function viewRecipe(id) {
       h('a', { class: 'btn primary big', href: `#/r/${id}/kochen` }, '🍳 Kochmodus'),
       anleger && h('a', { class: 'btn big', href: `#/r/${id}/shots` }, '📷 Shotliste'),
       anleger && h('a', { class: 'btn', href: `#/r/${id}/bearbeiten` }, '✎ Bearbeiten'),
+      anleger && h('a', { class: 'btn', href: `#/video/${id}` }, '🎬 Video-Export'),
       h('a', { class: 'btn', href: `karte.html?id=${id}`, target: '_blank' }, '🖨 Karte drucken')),
     h('div', { class: 'facts' },
       h('div', { class: 'fact price' }, h('b', {}, `${p.prefix} ${euro(p.sum)}`), h('span', {}, 'Tüte gesamt')),
@@ -1411,7 +1430,7 @@ async function viewShots(id) {
       h('p', { class: 'muted small' }, 'Pro Schritt: ein Foto im Querformat für die Karte und gerne ein kurzer Clip (3–5 Sek., Hochformat) fürs Reel. Beides läuft zusammen in der Diashow des Schritts.'),
       stepShots),
     h('div', { class: 'card storyboard' }, h('h2', {}, '🎬 Reel-Ablauf'),
-      h('p', { class: 'muted small' }, 'Hochformat 9:16, je 2–5 Sekunden. Zum Schneiden alle Clips über „Laden“ herunterladen.'), scenes),
+      h('p', { class: 'muted small' }, 'Hochformat 9:16, je 2–5 Sekunden. Zusammenschneiden direkt im Browser: ', h('a', { href: `#/video/${id}` }, '🎬 Video-Export'), ' – oder alle Clips über „Laden“ herunterladen.'), scenes),
     extras.length ? h('div', { class: 'card' }, h('h2', {}, 'Sonstiges'), h('p', { class: 'muted small' }, 'Ohne festen Platz – antippen, um zuzuordnen.'), mediaStrip(r, extras, { onChange: reload })) : null,
     h('div', { class: 'row', style: { marginTop: '10px' } }, h('a', { class: 'btn primary', href: `#/r/${id}/kochen` }, '🍳 Kochmodus starten')));
 }
