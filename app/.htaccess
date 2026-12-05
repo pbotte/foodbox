@@ -1,0 +1,17 @@
+# Food Box – Schutz für Apache-Hoster
+Options -Indexes
+DirectoryIndex index.html
+<FilesMatch "^(config\.php|config\.sample\.php|README\.md)$">
+  Require all denied
+</FilesMatch>
+AddType application/manifest+json .webmanifest
+<IfModule mod_headers.c>
+  <Files "sw.js">
+    Header set Cache-Control "no-cache"
+  </Files>
+</IfModule>
+
+# API-Schlüssel per "Authorization: Bearer …" an PHP durchreichen
+<IfModule mod_setenvif.c>
+  SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+</IfModule>

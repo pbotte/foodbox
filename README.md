@@ -1,0 +1,132 @@
+# Food Box
+
+Eine kleine Web-App (PWA) für **Rezept-Tüten aus dem Laden**: Rezepte anlegen, beim Kochen Schritt für Schritt fotografieren und filmen, Feedback pro Schritt sammeln – und daraus druckfertige Rezeptkarten mit QR-Code zum Video erzeugen.
+
+Läuft auf jedem normalen PHP-Webhoster mit MySQL/MariaDB (oder SQLite), ohne Build-Schritt und ohne Fremdbibliotheken. Auf dem Handy lässt sie sich wie eine App auf den Startbildschirm legen.
+
+**Öffentlich im Netz, bearbeitet im Team:** Die Seite ist für alle im Internet erreichbar. Veröffentlichte Rezepte kann jeder ohne Anmeldung ansehen, nachkochen und kommentieren. Bearbeitet wird mit **mehreren Benutzerkonten**:
+
+| Wer | Darf |
+|---|---|
+| **Alle im Internet** (ohne Konto) | veröffentlichte Rezepte ansehen, Kochmodus nutzen, Schritte kommentieren – öffentlich erst nach Freigabe |
+| **Anschauer** (Konto) | sieht zusätzlich Entwürfe, z. B. fürs Testkochen; Kommentare sofort sichtbar |
+| **Anleger** (Konto) | alles: Rezepte anlegen und veröffentlichen, Fotos/Videos, Preisliste, Kommentare freigeben, weitere Nutzer einladen |
+
+Konten werden von einem Anleger angelegt, eine offene Registrierung gibt es nicht. Hochgeladene Fotos und Videos sind über ihre Adresse abrufbar, auch bei Entwürfen. Deshalb nichts Vertrauliches hochladen.
+
+<p align="center">
+  <img src="docs/screenshots/rezepte.png" width="240" alt="Rezeptübersicht mit Suche und Filter">&nbsp;
+  <img src="docs/screenshots/rezept.png" width="240" alt="Rezeptseite mit Tütenpreis und Preis pro Portion">&nbsp;
+  <img src="docs/screenshots/kommentar-gast.png" width="240" alt="Gast-Anmerkung zu einem Kochschritt">
+</p>
+
+## Funktionen
+
+### 🍳 Kochmodus – ein Schritt pro Bildschirm
+
+Große Schrift, der Bildschirm bleibt an, Wischen zum Blättern. Erst wird abgehakt, ob alles in der Tüte ist, dann geht es Schritt für Schritt mit Restzeit und Fortschrittsbalken durch das Rezept.
+
+Wo man warten muss, gibt es einen **Timer** mit −1′/+30″/+1′/+5′, Pause, Neustart, Vorwarnung und wiederholtem Alarm. Er läuft beim Weiterblättern sichtbar weiter.
+
+<p align="center">
+  <img src="docs/screenshots/kochmodus-zutaten.png" width="240" alt="Kochmodus: Zutaten abhaken">&nbsp;
+  <img src="docs/screenshots/kochmodus-timer.png" width="240" alt="Kochmodus: Timer mit Schnellknöpfen">
+</p>
+
+### ✍️ Rezept-Assistent mit Preisliste
+
+In 5 Schritten zum Rezept: Grunddaten → Zutaten → Zubereitung → Tipps → Prüfen. Zutaten werden aus der **Preisliste des Ladens** vorgeschlagen, Tütenpreis und Preis pro Portion rechnen live mit. Ungespeicherte Eingaben bleiben als Entwurf auf dem Gerät.
+
+<p align="center">
+  <img src="docs/screenshots/assistent.png" width="240" alt="Rezept-Assistent: Zutaten mit Preisen und Tütenpreis">
+</p>
+
+### 📷 Fotos, Videos und Shotliste
+
+Bei jedem Schritt im Kochmodus gibt es Knöpfe für Foto und Video. Die **Shotliste** zeigt, welche Bilder für die Rezeptkarte noch fehlen, und führt durch einen Reel-Ablauf. Mehrere Fotos/Videos pro Schritt lassen sich kommentieren, umsortieren und als Diashow ansehen. Videos gehen in Häppchen hoch – auch bei kleiner PHP-Upload-Grenze und nach einem Funkloch.
+
+<p align="center">
+  <img src="docs/screenshots/shotliste.png" width="240" alt="Shotliste für Rezeptkarte und Reel">
+</p>
+
+### 💬 Feedback pro Schritt – auch von Gästen
+
+Veröffentlichte Rezepte kann jeder ohne Anmeldung nachkochen und zu jedem Schritt eine Anmerkung schreiben („eine Minute länger köcheln“). Gast-Kommentare werden erst nach **Freigabe** öffentlich (Beispiel ganz oben, rechts).
+
+<p align="center">
+  <img src="docs/screenshots/freigaben.png" width="240" alt="Anleger gibt Gast-Kommentare frei">
+</p>
+
+### 🖨 Druckfertige Rezeptkarte
+
+A4 quer, Vorder- und Rückseite, mit den hochgeladenen Fotos und einem QR-Code zum Video – der QR-Code-Erzeuger ist eingebaut.
+
+<p align="center">
+  <img src="docs/screenshots/druckkarte.png" width="700" alt="Druckkarte, Vorder- und Rückseite">
+</p>
+
+### 🤖 Per Chat pflegen – mit Claude
+
+Die App hat eine JSON-API mit persönlichen API-Schlüsseln. Dazu gibt es ein Kommandozeilen-Werkzeug ([`cli/foodbox.py`](cli/foodbox.py)) und einen [Skill für Claude Code](.claude/skills/foodbox/SKILL.md). Damit lässt sich die Seite einfach im Chat pflegen: Kommentare sichten und freigeben, Preise ändern, Rezepte anlegen oder anpassen, Fotos hochladen. Bei allem, was öffentlich wird (veröffentlichen, freigeben, löschen), fragt Claude vorher nach.
+
+<p align="center">
+  <img src="docs/screenshots/claude-chat.png" width="560" alt="Chat mit Claude Code: Kommentar freigeben, Kochzeit und Preis anpassen">&nbsp;
+  <img src="docs/screenshots/claude-ergebnis.png" width="200" alt="Ergebnis in der App: 9-Minuten-Timer und freigegebener Kommentar">
+</p>
+
+<sub>Nachgestellt mit den Beispieldaten: Claude übernimmt Annas Vorschlag ins Rezept, aktualisiert den Preis und gibt den Kommentar frei – rechts das Ergebnis, wie Gäste es im Kochmodus sehen. Einrichtung siehe [unten](#per-api--mit-claude-pflegen).</sub>
+
+### Außerdem
+
+- **Vollständigkeits-Check** pro Rezept (Preise, kcal, Fotos, Video-Link …)
+- **Offline lesen**: einmal geöffnete Rezepte funktionieren auch ohne Netz
+- **Einladen statt Registrieren**: Anleger legen Konten für weitere Nutzer an und vergeben die Rolle
+
+## Aufbau
+
+| Ordner | Inhalt |
+|---|---|
+| [`app/`](app) | die Web-App – diesen Ordner auf den Webspace hochladen ([Anleitung](app/README.md)) |
+| [`cli/`](cli) | `foodbox.py`, Kommandozeilen-Werkzeug für die API (nur Python-Standardbibliothek) |
+| [`.claude/skills/foodbox/`](.claude/skills/foodbox/SKILL.md) | Anleitung für Claude Code, um die Seite per Chat zu pflegen |
+
+## Schnellstart lokal
+
+```bash
+cd app && php -S 127.0.0.1:8080
+```
+
+Dann `http://127.0.0.1:8080/install.php` öffnen, „SQLite“ wählen und einen Anleger-Zugang anlegen. Die Beispielrezepte und die Beispiel-Preisliste lassen sich dabei übernehmen.
+
+## Installation beim Hoster
+
+1. Datenbank (MySQL/MariaDB) beim Hoster anlegen.
+2. Inhalt von `app/` per SFTP hochladen; `uploads/` und `data/` müssen für PHP beschreibbar sein.
+3. `https://deine-domain/install.php` aufrufen, Datenbank eintragen, Anleger-Zugang anlegen.
+4. `install.php` wieder löschen. HTTPS aktivieren (für Kamera und Offline-Modus nötig).
+
+Details, Nginx-Hinweise und Sicherheitsanmerkungen: [app/README.md](app/README.md).
+
+## Eigenes Logo
+
+`app/bilder/logo.png` (rund, ca. 200 × 200 px) durch das eigene Logo ersetzen – es erscheint auf der Druckkarte.
+
+## Per API / mit Claude pflegen
+
+1. In der App unter **Mein Konto → API-Zugang** einen Schlüssel anlegen und kopieren.
+2. Auf dem Rechner ablegen (der Schlüssel gehört nicht in Chats oder ins Repository):
+   ```bash
+   mkdir -p ~/.config/foodbox && pbpaste > ~/.config/foodbox/token && chmod 600 ~/.config/foodbox/token
+   echo https://deine-domain > ~/.config/foodbox/url
+   ```
+3. `python3 cli/foodbox.py recipes` – oder [Claude Code](https://claude.com/claude-code) in diesem Repository starten und einfach fragen, z. B.:
+   - „Gibt's neue Kommentare?“
+   - „Setz den Preis für Reis auf 1,39 €.“
+   - „Leg ein neues Rezept für Linsen-Dal an, 4 Portionen, Preise aus der Preisliste.“
+   - „Lade die Fotos aus ~/Desktop/pinsa als Schritt-Fotos hoch.“
+
+Der Schlüssel hat die Rechte des Kontos, für das er angelegt wurde, und lässt sich in der App jederzeit widerrufen.
+
+## Lizenz
+
+[MIT](LICENSE)

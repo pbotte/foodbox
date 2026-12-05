@@ -1,0 +1,81 @@
+---
+name: foodbox
+description: Pflegt die eigene Food-Box-Rezeptseite per API – Rezepte anlegen/ändern/veröffentlichen, Preise der Laden-Preisliste, Kommentare freigeben/schreiben, Fotos und Videos hochladen, Bildkommentare und Reihenfolge. Verwenden, wenn der Nutzer im Chat etwas an Food-Box-Rezepten, Preisen, Kommentaren oder Medien ändern oder abfragen möchte.
+---
+
+# Food Box per API pflegen
+
+Alles läuft über das Werkzeug `cli/foodbox.py` in diesem Repository (nur Python-Standardbibliothek):
+
+```bash
+python3 cli/foodbox.py <befehl> …
+```
+
+## Zugang
+
+- Der API-Schlüssel liegt in `~/.config/foodbox/token` und wird vom Werkzeug selbst gelesen. **Niemals** die Datei lesen, ausgeben oder den Schlüssel in Befehle, Dateien oder den Chat schreiben.
+- Fehlt der Schlüssel (Fehlermeldung „Kein API-Schlüssel gefunden“), dem Nutzer sagen: In der App unter *Mein Konto → API-Zugang* einen Schlüssel anlegen, „Kopieren“ tippen und im Terminal ausführen:
+  `mkdir -p ~/.config/foodbox && pbpaste > ~/.config/foodbox/token && chmod 600 ~/.config/foodbox/token`
+- Adresse der Seite: `~/.config/foodbox/url` oder `FOODBOX_URL`. Fehlt sie, den Nutzer bitten, sie einmalig einzutragen:
+  `mkdir -p ~/.config/foodbox && echo https://www.example.org > ~/.config/foodbox/url`
+- Der Schlüssel hat die Rechte des Kontos, für das er angelegt wurde (Anleger = alles).
+
+## Befehle
+
+| Zweck | Befehl |
+|---|---|
+| Wer bin ich | `me` |
+| Rezeptliste | `recipes` |
+| Rezept lesen (kurz) | `recipe ID --summary` |
+| Rezept als JSON | `recipe ID > /tmp/r.json` |
+| Rezept speichern | `save /tmp/r.json` (ersetzt Zutaten und Schritte komplett) |
+| Neues Rezept | `new /tmp/neu.json` (immer als Entwurf) |
+| Veröffentlichen / zurück | `publish ID` / `unpublish ID` |
+| Rezept löschen | `delete-recipe ID` |
+| Preisliste | `products [--search TEXT]` |
+| Preis setzen/anlegen | `product-set "Name" 2,49 [--category Gruppe] [--id N]` |
+| Artikel löschen | `product-delete ID` |
+| Kommentare zur Freigabe | `pending` |
+| Freigeben | `approve ID [ID …]` |
+| Kommentar schreiben | `comment REZEPT_ID "Text" [--step N]` |
+| Kommentar erledigt / löschen | `comment-done ID [--undo]` / `comment-delete ID` |
+| Medien eines Rezepts | `media REZEPT_ID` |
+| Foto/Video hochladen | `upload REZEPT_ID datei.jpg --step N [--caption "…"]` oder `--slot cover\|zutaten\|extra\|szene:uhr` |
+| Bildkommentar | `media-caption MEDIUM_ID "Text"` |
+| Reihenfolge | `media-order ID ID ID` (IDs in gewünschter Folge, alle vom selben Schritt) |
+| Medium löschen | `media-delete ID` |
+| Sonstige API-Aktion | `call AKTION '{"json":…}'` oder `call recipe --param id=3` |
+
+## Rezept-JSON
+
+```json
+{
+  "id": 3, "nr": 1, "title": "Pinsa", "subtitle": "Ein Satz, der Lust macht",
+  "portions": 4, "duration": "ca. 30 Min.", "style": "Mediterran", "kcal": "ca. 700",
+  "prep_time": "15 Min.", "cook_time": "10–15 Min.", "cook_label": "Backen",
+  "equipment": "Ofen: 200 °C Umluft", "pantry": "Olivenöl, Salz",
+  "target_groups": ["Homeoffice", "Familie (3–5)", "Kollegenessen"],
+  "group_tips": {"Homeoffice": "…", "Familie (3–5)": "…", "Kollegenessen": "…"},
+  "variations": [{"title": "Vegan", "text": "…"}],
+  "video_url": null, "accent": "#6f9a3b", "status": "entwurf",
+  "ingredients": [{"amount": "1 Pkg.", "name": "Pinsa-Mischung", "price": 4.49, "optional": false},
+                  {"amount": null, "name": "Oliven", "price": null, "price_text": "4,49–4,99 €", "optional": true}],
+  "steps": [{"id": 11, "text": "Ofen vorheizen.", "minutes": 5, "timer": false},
+            {"text": "Neuer Schritt ohne id", "minutes": 12, "timer": true}]
+}
+```
+
+- `status`: `entwurf` (nur angemeldet sichtbar) oder `fertig` (öffentlich). Zum Veröffentlichen lieber `publish` benutzen.
+- Schritte mit vorhandener `id` behalten ihre Fotos und Kommentare – beim Ändern **immer erst `recipe ID` lesen, dann bearbeiten und mit `save` zurückschreiben**, nie Schritte ohne ihre `id` neu aufbauen.
+- `timer: true` nur zusammen mit `minutes`. Die Karte hat Platz für 6 Schritte; Schritttexte kurz halten (≤ 160 Zeichen).
+- Preise: Zahlen in Euro (`2.49`). Für Zutaten erst mit `products --search` den Ladenpreis nachsehen.
+
+## Abstimmen mit dem Nutzer (öffentlich sichtbar!)
+
+Diese Aktionen erst ausführen, wenn der Nutzer im Chat ausdrücklich zugestimmt hat – vorher kurz sagen, was genau passiert:
+- `publish` (Rezept wird für alle im Internet sichtbar)
+- `approve` (Kommentare werden öffentlich) – vorher den Text der Kommentare zeigen
+- `delete-recipe`, `media-delete`, `comment-delete`, `product-delete` (nicht rückgängig zu machen)
+- Kommentare im Namen des Nutzers schreiben (`comment`) – Wortlaut vorher zeigen
+
+Lesen, Entwürfe anlegen/ändern, Preise setzen, Bildkommentare und Reihenfolge: ohne Rückfrage, danach berichten, was geändert wurde.

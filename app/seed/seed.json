@@ -1,0 +1,278 @@
+{
+ "recipes": [
+  {
+   "nr": 1,
+   "title": "Tomaten-Pasta",
+   "subtitle": "Schnelle Nudeln mit fruchtiger Tomatensauce – in 20 Minuten fertig.",
+   "portions": 4,
+   "duration": "ca. 20 Min.",
+   "style": "Italienisch",
+   "kcal": "ca. 550",
+   "prep_time": "5 Min.",
+   "cook_time": "15 Min.",
+   "cook_label": "Kochen",
+   "equipment": "Ein Topf, eine Pfanne",
+   "pantry": "Olivenöl, Salz, Pfeffer",
+   "target_groups": [
+    "Homeoffice",
+    "Familie (3–5)"
+   ],
+   "group_tips": {
+    "Homeoffice": "Sauce für zwei Tage kochen, Nudeln jeweils frisch.",
+    "Familie (3–5)": "Geriebenen Käse extra auf den Tisch stellen."
+   },
+   "variations": [
+    {
+     "title": "Scharf",
+     "text": "Eine Prise Chili in die Sauce."
+    },
+    {
+     "title": "Grün",
+     "text": "Eine Handvoll Spinat kurz mitgaren."
+    }
+   ],
+   "video_url": null,
+   "accent": "#a8322a",
+   "status": "entwurf",
+   "ingredients": [
+    {
+     "amount": "500 g",
+     "name": "Nudeln",
+     "price": 1.49,
+     "optional": false
+    },
+    {
+     "amount": "1 Glas",
+     "name": "Tomatensauce",
+     "price": 2.49,
+     "optional": false
+    },
+    {
+     "amount": "1 Schale",
+     "name": "Cocktailtomaten",
+     "price": 1.99,
+     "optional": false
+    },
+    {
+     "amount": "1 Pkg.",
+     "name": "Reibekäse",
+     "price": 1.79,
+     "optional": false
+    },
+    {
+     "amount": null,
+     "name": "Basilikum",
+     "price": 1.29,
+     "optional": true
+    }
+   ],
+   "steps": [
+    {
+     "text": "Nudelwasser aufsetzen und kräftig salzen.",
+     "minutes": 5,
+     "timer": false
+    },
+    {
+     "text": "Cocktailtomaten halbieren und in Olivenöl kurz anbraten.",
+     "minutes": 3,
+     "timer": false
+    },
+    {
+     "text": "Tomatensauce dazugeben und leise köcheln lassen.",
+     "minutes": 8,
+     "timer": true
+    },
+    {
+     "text": "Nudeln nach Packungsanleitung garen, abgießen und unter die Sauce heben.",
+     "minutes": 10,
+     "timer": true
+    },
+    {
+     "text": "Mit Käse und Basilikum servieren.",
+     "minutes": 2,
+     "timer": false
+    }
+   ],
+   "cover": null
+  },
+  {
+   "nr": 2,
+   "title": "Gemüse-Curry",
+   "subtitle": "Cremiges Curry mit Kichererbsen und Reis – ein Topf, viel Geschmack.",
+   "portions": 4,
+   "duration": "ca. 30 Min.",
+   "style": "Asiatisch",
+   "kcal": "ca. 600",
+   "prep_time": "10 Min.",
+   "cook_time": "20 Min.",
+   "cook_label": "Köcheln",
+   "equipment": "Ein großer Topf, ein kleiner Topf für den Reis",
+   "pantry": "Öl, Salz",
+   "target_groups": [
+    "Familie (3–5)",
+    "Kollegenessen"
+   ],
+   "group_tips": {
+    "Familie (3–5)": "Currypaste vorsichtig dosieren, nachschärfen kann jeder selbst.",
+    "Kollegenessen": "Lässt sich gut vorkochen und im Büro aufwärmen."
+   },
+   "variations": [
+    {
+     "title": "Mit Hähnchen",
+     "text": "Hähnchenstreifen vor dem Gemüse anbraten."
+    }
+   ],
+   "video_url": null,
+   "accent": "#c08a2b",
+   "status": "entwurf",
+   "ingredients": [
+    {
+     "amount": "250 g",
+     "name": "Reis",
+     "price": 1.29,
+     "optional": false
+    },
+    {
+     "amount": "1 Dose",
+     "name": "Kichererbsen",
+     "price": 0.99,
+     "optional": false
+    },
+    {
+     "amount": "1 Dose",
+     "name": "Kokosmilch",
+     "price": 1.69,
+     "optional": false
+    },
+    {
+     "amount": "1 Glas",
+     "name": "Currypaste",
+     "price": 2.49,
+     "optional": false
+    },
+    {
+     "amount": "2",
+     "name": "Paprika",
+     "price": 1.98,
+     "optional": false
+    },
+    {
+     "amount": "1",
+     "name": "Zucchini",
+     "price": 0.89,
+     "optional": false
+    }
+   ],
+   "steps": [
+    {
+     "text": "Reis nach Packungsanleitung garen.",
+     "minutes": 15,
+     "timer": true
+    },
+    {
+     "text": "Paprika und Zucchini würfeln.",
+     "minutes": 5,
+     "timer": false
+    },
+    {
+     "text": "Currypaste in Öl kurz anrösten, Gemüse dazu und 3 Min. braten.",
+     "minutes": 4,
+     "timer": false
+    },
+    {
+     "text": "Kokosmilch und abgetropfte Kichererbsen dazugeben, köcheln lassen.",
+     "minutes": 10,
+     "timer": true
+    },
+    {
+     "text": "Mit Salz abschmecken und mit dem Reis servieren.",
+     "minutes": 2,
+     "timer": false
+    }
+   ],
+   "cover": null
+  }
+ ],
+ "products": [
+  {
+   "name": "Nudeln",
+   "price": 1.49,
+   "category": "Kohlenhydrat"
+  },
+  {
+   "name": "Reis",
+   "price": 1.29,
+   "category": "Kohlenhydrat"
+  },
+  {
+   "name": "Kartoffeln",
+   "price": 2.49,
+   "category": "Kohlenhydrat"
+  },
+  {
+   "name": "Kichererbsen",
+   "price": 0.99,
+   "category": "Protein"
+  },
+  {
+   "name": "Hähnchenbrust",
+   "price": 4.99,
+   "category": "Protein"
+  },
+  {
+   "name": "Reibekäse",
+   "price": 1.79,
+   "category": "Protein"
+  },
+  {
+   "name": "Tomatensauce",
+   "price": 2.49,
+   "category": "Sauce"
+  },
+  {
+   "name": "Kokosmilch",
+   "price": 1.69,
+   "category": "Sauce"
+  },
+  {
+   "name": "Currypaste",
+   "price": 2.49,
+   "category": "Sauce"
+  },
+  {
+   "name": "Pesto",
+   "price": 2.29,
+   "category": "Sauce"
+  },
+  {
+   "name": "Cocktailtomaten",
+   "price": 1.99,
+   "category": "Beiwerk"
+  },
+  {
+   "name": "Paprika",
+   "price": 0.99,
+   "category": "Beiwerk"
+  },
+  {
+   "name": "Zucchini",
+   "price": 0.89,
+   "category": "Beiwerk"
+  },
+  {
+   "name": "Zwiebeln",
+   "price": 1.19,
+   "category": "Beiwerk"
+  },
+  {
+   "name": "Basilikum",
+   "price": 1.29,
+   "category": "Beiwerk"
+  },
+  {
+   "name": "Zitrone",
+   "price": 0.49,
+   "category": "Beiwerk"
+  }
+ ]
+}

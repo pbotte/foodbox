@@ -1,0 +1,150 @@
+  @page { size: A4 landscape; margin: 0; }
+  :root {
+    --gruen: #6f9a3b;
+    --gruen-hell: #e9f0dc;
+    --tomate: #c8402e;
+    --creme: #fbf7ef;
+    --tinte: #2b2a26;
+    --grau: #7a776e;
+    --linie: #e3dccd;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #d9d4c8; }
+  body {
+    font-family: "Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif;
+    color: var(--tinte);
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .seite {
+    width: 297mm; height: 210mm;
+    margin: 10mm auto;
+    background: var(--creme);
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 4px 24px rgba(0,0,0,.15);
+    page-break-after: always; break-after: page;
+  }
+  @media print {
+    html, body { background: none; }
+    .seite { margin: 0; box-shadow: none; }
+  }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; font-weight: normal; margin: 0; }
+  .kicker { font-size: 9pt; letter-spacing: .18em; text-transform: uppercase; color: var(--gruen); font-weight: 600; }
+  .platzhalter {
+    border: 1.5px dashed #c9bfa8; border-radius: 3mm;
+    background: repeating-linear-gradient(45deg, #f4efe4 0 6px, #efe9dc 6px 12px);
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    color: var(--grau); font-size: 8pt; padding: 2mm;
+  }
+
+  /* ---------- Vorderseite ---------- */
+  .vorne { display: grid; grid-template-columns: 148mm 1fr; }
+  .held { position: relative; height: 210mm; }
+  .held img.foto { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .held .logo {
+    position: absolute; top: 9mm; left: 9mm; width: 24mm; height: 24mm;
+    border-radius: 50%; background: #fff; padding: 1mm;
+    box-shadow: 0 2px 8px rgba(0,0,0,.25);
+  }
+  .held .logo img { width: 100%; height: 100%; border-radius: 50%; }
+  .held .band {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    padding: 18mm 10mm 9mm;
+    background: linear-gradient(to top, rgba(25,20,12,.85), rgba(25,20,12,0));
+    color: #fff;
+  }
+  .held .band .kicker { color: #cfe3a8; }
+  .held h1 { font-size: 54pt; line-height: 1; margin: 2mm 0 2mm; }
+  .held .unterzeile { font-size: 11pt; opacity: .9; }
+
+  .infos { padding: 11mm 11mm 9mm 10mm; display: flex; flex-direction: column; }
+  .fakten { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.5mm; }
+  .fakt {
+    background: #fff; border: 1px solid var(--linie); border-radius: 3mm;
+    padding: 2.5mm 3mm;
+  }
+  .fakt .wert { font-family: Georgia, serif; font-size: 15pt; line-height: 1.15; }
+  .fakt .label { font-size: 7.5pt; color: var(--grau); text-transform: uppercase; letter-spacing: .1em; margin-top: .6mm; }
+  .fakt.preis { background: var(--gruen); border-color: var(--gruen); color: #fff; }
+  .fakt.preis .label { color: #e4f0cf; }
+
+  .passt { margin-top: 4mm; font-size: 8.5pt; color: var(--grau); }
+  .passt span {
+    display: inline-block; margin: 0 1mm 1mm 0; padding: .8mm 2.5mm;
+    border-radius: 10mm; background: var(--gruen-hell); color: #3f5c1c; font-weight: 600;
+  }
+
+  .zutaten-block { margin-top: 5mm; display: grid; grid-template-columns: 1fr 44mm; gap: 5mm; flex: 1; }
+  .zutaten h2 { font-size: 17pt; margin: 1mm 0 2.5mm; }
+  .zutaten ul { list-style: none; margin: 0; padding: 0; font-size: 10pt; }
+  .zutaten li {
+    display: flex; justify-content: space-between; gap: 3mm;
+    padding: 1.4mm 0; border-bottom: 1px dotted var(--linie);
+  }
+  .zutaten li .menge { color: var(--grau); }
+  .zutaten li b { font-weight: 600; }
+  .zutaten .optional { margin-top: 3.5mm; }
+  .zutaten .optional .kicker { color: var(--tomate); }
+  .zutaten .optional li { font-size: 9pt; color: #55524a; }
+  .zutatenfoto { height: 100%; min-height: 60mm; }
+
+  .fuss {
+    margin-top: 4mm; display: flex; align-items: center; gap: 4mm;
+    border-top: 1px solid var(--linie); padding-top: 4mm;
+  }
+  .fuss .qr { width: 22mm; height: 22mm; background: #fff; padding: 1.5mm; border-radius: 2mm; border: 1px solid var(--linie); }
+  .fuss .qr img { width: 100%; height: 100%; image-rendering: pixelated; }
+  .fuss .text { font-size: 9pt; line-height: 1.35; }
+  .fuss .text b { font-family: Georgia, serif; font-weight: normal; font-size: 13pt; display: block; }
+  .fuss .insta { margin-left: auto; display: flex; align-items: center; gap: 1.5mm; font-size: 8.5pt; color: var(--grau); }
+  .fuss .insta img { width: 7mm; height: 7mm; }
+
+  /* ---------- Rückseite ---------- */
+  .hinten { padding: 11mm 12mm 10mm; display: flex; flex-direction: column; }
+  .kopf { display: flex; align-items: flex-end; justify-content: space-between; border-bottom: 2px solid var(--tinte); padding-bottom: 3mm; }
+  .kopf h2 { font-size: 26pt; }
+  .kopf .zeit { font-size: 9.5pt; color: var(--grau); text-align: right; }
+  .kopf .zeit b { color: var(--tinte); }
+  .schritte { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5mm 5mm; margin-top: 5mm; }
+  .schritt .foto { height: 30mm; }
+  .schritt .nr {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 7mm; height: 7mm; border-radius: 50%;
+    background: var(--tomate); color: #fff; font-weight: 700; font-size: 9pt;
+    margin: 2.5mm 0 1.2mm;
+  }
+  .schritt p { margin: 0; font-size: 9.5pt; line-height: 1.35; }
+  .schritt.fertig .foto { padding: 0; border: none; background: none; }
+  .schritt.fertig .foto img { width: 100%; height: 100%; object-fit: cover; border-radius: 3mm; }
+  .schritt.fertig .nr { background: var(--gruen); }
+
+  .unten { margin-top: auto; display: grid; grid-template-columns: 1.35fr 1fr; gap: 6mm; padding-top: 5mm; }
+  .kasten { background: #fff; border: 1px solid var(--linie); border-radius: 3mm; padding: 4mm 5mm; }
+  .kasten h3 { font-size: 13pt; margin: 1mm 0 2mm; }
+  .kasten ul { margin: 0; padding-left: 4.5mm; font-size: 9pt; line-height: 1.45; }
+  .kasten li { margin-bottom: .8mm; }
+  .zielgruppen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; }
+  .zg .titel { font-weight: 600; font-size: 9pt; color: #3f5c1c; }
+  .zg p { margin: .8mm 0 0; font-size: 8.5pt; line-height: 1.4; color: #4b4840; }
+  .tipp-variante { font-size: 9pt; }
+
+  /* ---------- Gericht ohne Foto ---------- */
+  .held.ohne-foto { background: var(--akzent, #6f9a3b); }
+  .held.ohne-foto .foto-fehlt {
+    position: absolute; inset: 40mm 18mm auto; height: 80mm;
+    border: 2px dashed rgba(255,255,255,.55); border-radius: 4mm;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    color: rgba(255,255,255,.85); font-size: 10pt; line-height: 1.5;
+    background: repeating-linear-gradient(45deg, rgba(255,255,255,.06) 0 8px, rgba(255,255,255,0) 8px 16px);
+  }
+  .held.ohne-foto .band { background: none; }
+  .zutaten li .menge.fehlt { color: var(--tomate); font-style: italic; }
+  .vorrat { margin-top: 2.5mm; font-size: 8.5pt; color: var(--grau); }
+  .fussnote { font-size: 6.5pt; color: var(--grau); margin-top: 2mm; }
+  /* lange Zutatenlisten kompakter */
+  .zutaten.lang h2 { font-size: 15pt; margin-bottom: 1.5mm; }
+  .zutaten.lang li { padding: .75mm 0; font-size: 9.5pt; }
+  .zutaten.lang .optional { margin-top: 2mm; }
+  .zutaten.lang .optional li { font-size: 8.5pt; }
+  .infos.lang .zutaten-block { margin-top: 3.5mm; }
+  .infos.lang .fuss { margin-top: 3mm; padding-top: 3mm; }

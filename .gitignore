@@ -1,0 +1,15 @@
+# Zugangsdaten und Laufzeitdaten – niemals einchecken
+app/config.php
+app/data/*
+!app/data/.htaccess
+app/uploads/*
+!app/uploads/.htaccess
+!app/uploads/tmp/
+app/uploads/tmp/*
+!app/uploads/tmp/.htaccess
+
+# Lokales
+.DS_Store
+__pycache__/
+*.pyc
+.env
