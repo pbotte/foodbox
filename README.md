@@ -1,5 +1,7 @@
 # Food Box
 
+[![Tests](https://github.com/pbotte/foodbox/actions/workflows/tests.yml/badge.svg)](https://github.com/pbotte/foodbox/actions/workflows/tests.yml)
+
 Eine kleine Web-App (PWA) für **Rezept-Tüten aus dem Laden**: Rezepte anlegen, beim Kochen Schritt für Schritt fotografieren und filmen, Feedback pro Schritt sammeln – und daraus druckfertige Rezeptkarten mit QR-Code zum Video erzeugen.
 
 Läuft auf jedem normalen PHP-Webhoster mit MySQL/MariaDB (oder SQLite), ohne Build-Schritt und ohne Fremdbibliotheken. Auf dem Handy lässt sie sich wie eine App auf den Startbildschirm legen.
