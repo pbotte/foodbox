@@ -72,7 +72,7 @@ Veröffentlichte Rezepte kann jeder ohne Anmeldung nachkochen und zu jedem Schri
 
 ### 🖨 Druckfertige Rezeptkarte
 
-A4 quer, Vorder- und Rückseite, mit den hochgeladenen Fotos und einem QR-Code zum Video – der QR-Code-Erzeuger ist eingebaut. Die Karte kommt als fertiges PDF (300 dpi, ohne Ränder) zum Herunterladen oder Drucken heraus, erzeugt direkt im Browser.
+A4 quer, Vorder- und Rückseite, mit den hochgeladenen Fotos und einem QR-Code zum Video – der QR-Code-Erzeuger ist eingebaut. Die Karte öffnet sich direkt als fertiges PDF (300 dpi, ohne Ränder) zum Speichern oder Drucken, erzeugt im Browser.
 
 <p align="center">
   <img src="docs/screenshots/druckkarte.png" width="700" alt="Druckkarte, Vorder- und Rückseite">

@@ -1,14 +1,15 @@
 /* Service Worker: App-Hülle offline, Rezepte aus dem Cache, wenn das WLAN in der Küche hängt. */
-const VERSION = 'foodbox-v24';
+const VERSION = 'foodbox-v25';
+const PDF_CACHE = 'foodbox-karte-pdf'; // von karte.js erzeugte Rezeptkarten-PDFs
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'video.js', 'karte.html', 'karte.js', 'qr.js', 'karte.css', 'vendor/pdf/jspdf.umd.min.js', 'vendor/pdf/modern-screenshot.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'bilder/logo.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))) /* frisch vom Server, nicht aus dem HTTP-Cache */).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== 'foodbox-ffmpeg-core').map((k) => caches.delete(k))))
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== 'foodbox-ffmpeg-core' && k !== PDF_CACHE).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -18,6 +19,14 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
   if (url.pathname.endsWith('install.php')) return;
+
+  // Rezeptkarte als PDF: karte.js legt das fertige PDF hier ab und öffnet dann diese Adresse.
+  // Fehlt es (z. B. Cache geleert), die Karte neu erzeugen lassen – im Seitenmodus, damit es keine Schleife gibt.
+  if (url.pathname.includes('/karte-pdf/')) {
+    e.respondWith(caches.open(PDF_CACHE).then((c) => c.match(req, { ignoreSearch: true }))
+      .then((hit) => hit || Response.redirect(new URL('../karte.html?seite=1&id=' + encodeURIComponent(url.searchParams.get('id') || ''), url).href, 302)));
+    return;
+  }
 
   // API: erst Netz, bei Funkloch der letzte Stand (nur Lesezugriffe auf Rezepte)
   if (url.pathname.endsWith('api.php')) {

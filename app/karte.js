@@ -97,27 +97,31 @@ function seiten(r) {
 </section>`;
 }
 
+const hinweis = (html) => { const el = document.getElementById('hinweis'); if (el) el.innerHTML = html; };
+// Nie stumm hängen bleiben: unerwartete Fehler auf der Seite zeigen
+window.addEventListener('error', (e) => hinweis(`Fehler: ${esc(e.message)} – <a href="./">zur App</a>`));
+window.addEventListener('unhandledrejection', (e) => hinweis(`Fehler: ${esc(e.reason?.message || e.reason)} – <a href="./">zur App</a>`));
+
 (async () => {
   const id = new URLSearchParams(location.search).get('id');
-  const box = document.getElementById('karte');
   try {
     const res = await fetch('api.php?action=recipe&id=' + encodeURIComponent(id), { credentials: 'same-origin' });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Fehler ' + res.status);
-    document.title = 'Rezeptkarte – ' + data.recipe.title;
-    box.innerHTML = seiten(data.recipe);
-    if (data.recipe.steps.length > 6) {
-      box.insertAdjacentHTML('afterbegin', '<p style="text-align:center;font-family:sans-serif;color:#c8402e">Die Karte zeigt nur die ersten 6 Schritte.</p>');
-    }
+    const r = data.recipe;
+    document.title = 'Rezeptkarte – ' + r.title;
+    const box = document.getElementById('karte');
+    box.innerHTML = seiten(r);
     await bilderGeladen(box);
-    pdfBereit(data.recipe);
+    const blob = await pdfErzeugen(r, box);
+    box.remove();
+    await pdfZeigen(blob, r);
   } catch (e) {
-    box.innerHTML = `<p style="text-align:center;font-family:sans-serif">${esc(e.message)} – <a href="./">zur App</a></p>`;
-    document.getElementById('pdf-status').textContent = '';
+    hinweis(`${esc(e.message)} – <a href="./">zur App</a>`);
   }
 })();
 
-/* ---------- PDF-Export: jede Seite in 300 dpi rendern, als A4 quer ohne Ränder ins PDF ---------- */
+/* ---------- PDF: jede Seite in 300 dpi rendern, als A4 quer ohne Ränder ins PDF ---------- */
 const DPI = 300;
 
 function bilderGeladen(root) {
@@ -125,73 +129,66 @@ function bilderGeladen(root) {
     : new Promise((ok) => { img.addEventListener('load', ok, { once: true }); img.addEventListener('error', ok, { once: true }); })));
 }
 
+async function pdfErzeugen(r, box) {
+  const seiten = [...box.querySelectorAll('.seite')];
+  if (!window.jspdf || !window.modernScreenshot) throw new Error('PDF-Bibliothek nicht geladen');
+  const pdf = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
+  pdf.setProperties({ title: 'Rezeptkarte – ' + r.title, subject: r.subtitle || '', creator: 'Food Box' });
+  for (let i = 0; i < seiten.length; i++) {
+    hinweis(`Rezeptkarte wird als PDF erstellt … (Seite ${i + 1} von ${seiten.length})`);
+    const canvas = await window.modernScreenshot.domToCanvas(seiten[i], {
+      scale: DPI / 96,
+      backgroundColor: '#fbf7ef',
+      style: { margin: '0', boxShadow: 'none' },
+    });
+    if (i > 0) pdf.addPage('a4', 'landscape');
+    pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 297, 210, undefined, 'FAST');
+    canvas.width = canvas.height = 0; // Speicher sofort freigeben (wichtig auf iPhones)
+  }
+  return pdf.output('blob');
+}
+
 function dateiname(r) {
-  const t = String(r.title || 'Rezept').normalize('NFKD').replace(/[̀-ͯ]/g, '')
+  const t = String(r.title || 'Rezept').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .replace(/ß/g, 'ss').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '');
   return `Rezeptkarte${r.nr ? '-' + r.nr : ''}-${t || 'Rezept'}.pdf`;
 }
 
-let pdfCache = null; // { blob } – nur einmal rendern, solange die Seite offen ist
+// Damit auch der erste Aufruf (direkt per Link) künftig über den Service Worker läuft
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
-async function pdfErzeugen(r, status) {
-  if (pdfCache) return pdfCache;
-  const seiten = [...document.querySelectorAll('#karte .seite')];
-  if (!seiten.length) throw new Error('Keine Karte gefunden');
-  if (!window.jspdf || !window.modernScreenshot) throw new Error('PDF-Bibliothek nicht geladen');
-  document.body.classList.add('export'); // Bildschirm-Zoom aus, damit 1 mm wirklich 1 mm ist
-  try {
-    const pdf = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
-    pdf.setProperties({ title: 'Rezeptkarte – ' + r.title, subject: r.subtitle || '', creator: 'Food Box' });
-    for (let i = 0; i < seiten.length; i++) {
-      status(`Seite ${i + 1} von ${seiten.length} wird gerendert …`);
-      const canvas = await window.modernScreenshot.domToCanvas(seiten[i], {
-        scale: DPI / 96,
-        backgroundColor: '#fbf7ef',
-        style: { margin: '0', boxShadow: 'none' },
-      });
-      if (i > 0) pdf.addPage('a4', 'landscape');
-      pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 297, 210, undefined, 'FAST');
-      canvas.width = canvas.height = 0; // Speicher sofort freigeben (wichtig auf iPhones)
-    }
-    pdfCache = { blob: pdf.output('blob'), name: dateiname(r) };
-    return pdfCache;
-  } finally {
-    document.body.classList.remove('export');
-  }
+// Safari und alle Browser auf iPhone/iPad (WebKit) öffnen PDFs vom Service Worker nicht – dort eingebettet zeigen
+const WEBKIT = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  || (/AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|CriOS|Edg|Android/.test(navigator.userAgent));
+
+function pdfEinbetten(blob) {
+  if (document.getElementById('pdf')) return;
+  const frame = Object.assign(document.createElement('iframe'), { id: 'pdf', src: URL.createObjectURL(blob), title: document.title });
+  document.body.append(frame);
+  document.getElementById('hinweis')?.remove();
 }
 
-function pdfBereit(r) {
-  const laden = document.getElementById('pdf-laden');
-  const drucken = document.getElementById('pdf-drucken');
-  const statusEl = document.getElementById('pdf-status');
-  const status = (t) => { statusEl.textContent = t; };
-  const sperren = (an) => { laden.disabled = drucken.disabled = an; };
-  status('A4 quer · 300 dpi');
-  sperren(false);
-
-  laden.onclick = async () => {
-    sperren(true);
+async function pdfZeigen(blob, r) {
+  // Bevorzugt (Chrome, Firefox, Edge, Android): der Service Worker liefert das PDF unter einer echten Adresse aus.
+  // Dann öffnet es der Browser im eigenen PDF-Viewer, mit richtigem Dateinamen.
+  const sw = navigator.serviceWorker;
+  if (!WEBKIT && sw && sw.controller && !new URLSearchParams(location.search).has('seite')) {
     try {
-      const { blob, name } = await pdfErzeugen(r, status);
-      const url = URL.createObjectURL(blob);
-      const a = Object.assign(document.createElement('a'), { href: url, download: name });
-      document.body.append(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-      status(`Fertig: ${name}`);
-    } catch (e) { status('Fehler: ' + e.message); }
-    sperren(false);
-  };
-
-  drucken.onclick = async () => {
-    const fenster = window.open('', '_blank'); // sofort öffnen, sonst blockt der Popup-Blocker
-    if (fenster) fenster.document.write('<p style="font-family:sans-serif;text-align:center;margin-top:40vh">PDF wird erstellt …</p>');
-    sperren(true);
-    try {
-      const { blob } = await pdfErzeugen(r, status);
-      const url = URL.createObjectURL(blob);
-      if (fenster) fenster.location.href = url; else location.href = url;
-      status('PDF geöffnet – dort drucken (Größe: 100 % / „Tatsächliche Größe“)');
-    } catch (e) { if (fenster) fenster.close(); status('Fehler: ' + e.message); }
-    sperren(false);
-  };
+      const url = new URL(`karte-pdf/${encodeURIComponent(dateiname(r))}?id=${r.id}`, location.href).href;
+      await caches.delete('foodbox-karte-pdf'); // nur das zuletzt erzeugte PDF aufheben
+      const cache = await caches.open('foodbox-karte-pdf');
+      await cache.put(url, new Response(blob, { headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `inline; filename="${dateiname(r)}"`,
+        'Cache-Control': 'no-store',
+      } }));
+      // Sicherheitsnetz: klappt der Sprung nicht, nach 3 s doch eingebettet zeigen
+      let weg = false;
+      addEventListener('pagehide', () => { weg = true; }, { once: true });
+      setTimeout(() => { if (!weg) pdfEinbetten(blob); }, 3000);
+      location.replace(url);
+      return;
+    } catch (e) { /* weiter mit dem eingebetteten PDF */ }
+  }
+  pdfEinbetten(blob);
 }
