@@ -109,7 +109,89 @@ function seiten(r) {
     if (data.recipe.steps.length > 6) {
       box.insertAdjacentHTML('afterbegin', '<p style="text-align:center;font-family:sans-serif;color:#c8402e">Die Karte zeigt nur die ersten 6 Schritte.</p>');
     }
+    await bilderGeladen(box);
+    pdfBereit(data.recipe);
   } catch (e) {
     box.innerHTML = `<p style="text-align:center;font-family:sans-serif">${esc(e.message)} – <a href="./">zur App</a></p>`;
+    document.getElementById('pdf-status').textContent = '';
   }
 })();
+
+/* ---------- PDF-Export: jede Seite in 300 dpi rendern, als A4 quer ohne Ränder ins PDF ---------- */
+const DPI = 300;
+
+function bilderGeladen(root) {
+  return Promise.all([...root.querySelectorAll('img')].map((img) => img.complete ? null
+    : new Promise((ok) => { img.addEventListener('load', ok, { once: true }); img.addEventListener('error', ok, { once: true }); })));
+}
+
+function dateiname(r) {
+  const t = String(r.title || 'Rezept').normalize('NFKD').replace(/[̀-ͯ]/g, '')
+    .replace(/ß/g, 'ss').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '');
+  return `Rezeptkarte${r.nr ? '-' + r.nr : ''}-${t || 'Rezept'}.pdf`;
+}
+
+let pdfCache = null; // { blob } – nur einmal rendern, solange die Seite offen ist
+
+async function pdfErzeugen(r, status) {
+  if (pdfCache) return pdfCache;
+  const seiten = [...document.querySelectorAll('#karte .seite')];
+  if (!seiten.length) throw new Error('Keine Karte gefunden');
+  if (!window.jspdf || !window.modernScreenshot) throw new Error('PDF-Bibliothek nicht geladen');
+  document.body.classList.add('export'); // Bildschirm-Zoom aus, damit 1 mm wirklich 1 mm ist
+  try {
+    const pdf = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
+    pdf.setProperties({ title: 'Rezeptkarte – ' + r.title, subject: r.subtitle || '', creator: 'Food Box' });
+    for (let i = 0; i < seiten.length; i++) {
+      status(`Seite ${i + 1} von ${seiten.length} wird gerendert …`);
+      const canvas = await window.modernScreenshot.domToCanvas(seiten[i], {
+        scale: DPI / 96,
+        backgroundColor: '#fbf7ef',
+        style: { margin: '0', boxShadow: 'none' },
+      });
+      if (i > 0) pdf.addPage('a4', 'landscape');
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 297, 210, undefined, 'FAST');
+      canvas.width = canvas.height = 0; // Speicher sofort freigeben (wichtig auf iPhones)
+    }
+    pdfCache = { blob: pdf.output('blob'), name: dateiname(r) };
+    return pdfCache;
+  } finally {
+    document.body.classList.remove('export');
+  }
+}
+
+function pdfBereit(r) {
+  const laden = document.getElementById('pdf-laden');
+  const drucken = document.getElementById('pdf-drucken');
+  const statusEl = document.getElementById('pdf-status');
+  const status = (t) => { statusEl.textContent = t; };
+  const sperren = (an) => { laden.disabled = drucken.disabled = an; };
+  status('A4 quer · 300 dpi');
+  sperren(false);
+
+  laden.onclick = async () => {
+    sperren(true);
+    try {
+      const { blob, name } = await pdfErzeugen(r, status);
+      const url = URL.createObjectURL(blob);
+      const a = Object.assign(document.createElement('a'), { href: url, download: name });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      status(`Fertig: ${name}`);
+    } catch (e) { status('Fehler: ' + e.message); }
+    sperren(false);
+  };
+
+  drucken.onclick = async () => {
+    const fenster = window.open('', '_blank'); // sofort öffnen, sonst blockt der Popup-Blocker
+    if (fenster) fenster.document.write('<p style="font-family:sans-serif;text-align:center;margin-top:40vh">PDF wird erstellt …</p>');
+    sperren(true);
+    try {
+      const { blob } = await pdfErzeugen(r, status);
+      const url = URL.createObjectURL(blob);
+      if (fenster) fenster.location.href = url; else location.href = url;
+      status('PDF geöffnet – dort drucken (Größe: 100 % / „Tatsächliche Größe“)');
+    } catch (e) { if (fenster) fenster.close(); status('Fehler: ' + e.message); }
+    sperren(false);
+  };
+}

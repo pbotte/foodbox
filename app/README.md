@@ -21,7 +21,7 @@ Gegen Spam: unsichtbares Fallen-Feld für Bots und höchstens 8 Gast-Kommentare 
 - **Mehrere Fotos/Videos pro Schritt** mit kurzem Kommentar und frei wählbarer Reihenfolge (Bild antippen → Kommentar, „← früher / später →“). In der Ansicht laufen sie als Diashow, die sich anhalten lässt.
 - **Fotos** werden vor dem Hochladen auf max. 2400 px verkleinert. **Videos** gehen in Häppchen hoch (klappt trotz kleiner PHP-Upload-Grenze und setzt nach Funkloch fort).
 - **Video-Export**: schneidet Clips und Fotos eines Rezepts direkt im Browser (ffmpeg.wasm) zu einem stummen Hochformat-Video 9:16 zusammen, mit eingeblendeten Kommentaren, „Schritt N“ und wählbarer Bewegung für Fotos (Zoom, Schwenk). Mit schneller Vorschau auf der Seite. Beim ersten Mal lädt der Browser ca. 31 MB von unpkg.com. Am Computer deutlich schneller als am Handy.
-- **Rezeptkarte drucken**: erzeugt die Karte im bekannten Layout mit den hochgeladenen Fotos und einem QR-Code zum Video-Link.
+- **Rezeptkarte als PDF**: erzeugt die Karte im bekannten Layout mit den hochgeladenen Fotos und einem QR-Code zum Video-Link – als fertiges PDF (A4 quer, 2 Seiten, 300 dpi, ohne Ränder) zum Herunterladen oder Drucken. Kein Druckdialog-Gefummel mit Rändern und Hintergrundgrafiken; das PDF sieht in jedem Browser gleich aus. Beim Drucken „Tatsächliche Größe“ / 100 % wählen.
 - **Installationshinweis auf Handys**: zeigt je nach Gerät, wie man Food Box als App auf den Startbildschirm legt (Android: Knopf „Installieren“, iPhone: Anleitung über „Teilen“, Instagram-/Facebook-Browser: Hinweis, im richtigen Browser zu öffnen). „Später“ blendet ihn für 14 Tage aus.
 - **Vollständigkeits-Check** pro Rezept (Preise, kcal, Fotos, Video-Link …).
 
@@ -66,7 +66,8 @@ Technisch: dieselbe JSON-API (`api.php?action=…`) wie die App, angemeldet übe
 | `index.html`, `app.js`, `app.css` | die App (ohne Build-Schritt, ohne Fremdbibliotheken) |
 | `sw.js`, `manifest.webmanifest`, `icons/` | PWA: Installation, Offline-Ansicht der Rezepte |
 | `api.php`, `lib/` | JSON-Schnittstelle, Rechte, Datenbank |
-| `karte.html`, `karte.js`, `karte.css`, `qr.js` | druckbare Rezeptkarte mit QR-Code |
+| `karte.html`, `karte.js`, `karte.css`, `qr.js` | Rezeptkarte mit QR-Code, Export als PDF |
+| `vendor/pdf/` | jsPDF und modern-screenshot für den PDF-Export |
 | `install.php`, `seed/` | Einrichtung und Startdaten |
 | `uploads/` | Fotos und Videos (Dateinamen zufällig, Skripte gesperrt) |
 

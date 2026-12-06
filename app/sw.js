@@ -1,6 +1,6 @@
 /* Service Worker: App-Hülle offline, Rezepte aus dem Cache, wenn das WLAN in der Küche hängt. */
-const VERSION = 'foodbox-v22';
-const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'video.js', 'karte.html', 'karte.js', 'qr.js', 'karte.css', 'manifest.webmanifest',
+const VERSION = 'foodbox-v23';
+const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'video.js', 'karte.html', 'karte.js', 'qr.js', 'karte.css', 'vendor/pdf/jspdf.umd.min.js', 'vendor/pdf/modern-screenshot.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'bilder/logo.png'];
 
 self.addEventListener('install', (e) => {
