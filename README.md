@@ -49,6 +49,19 @@ Bei jedem Schritt im Kochmodus gibt es Knöpfe für Foto und Video. Die **Shotli
   <img src="docs/screenshots/shotliste.png" width="240" alt="Shotliste für Rezeptkarte und Reel">
 </p>
 
+### 🎬 Video-Export fürs Reel
+
+Aus den Clips und Fotos eines Rezepts wird direkt im Browser ein **Hochformat-Video (9:16)** – mit Titelbild, eingeblendetem „Schritt N“ und den Kommentaren als Untertitel. Reihenfolge, Länge und Text lassen sich pro Clip anpassen, Fotos bekommen auf Wunsch Bewegung (Zoom, Schwenk). Eine **schnelle Vorschau** spielt die Auswahl sofort ab, ohne zu rechnen. Das fertige Video lässt sich herunterladen oder zum Rezept hochladen.
+
+Geschnitten wird mit ffmpeg.wasm auf dem Gerät, der Server bekommt nur das fertige Video. Beim ersten Mal lädt der Browser ca. 31 MB nach; am Computer geht es deutlich schneller als am Handy.
+
+<p align="center">
+  <img src="docs/screenshots/video-export.png" width="240" alt="Video-Export: Rezept wählen, Größe, Bewegung und Einblendungen einstellen">&nbsp;
+  <img src="docs/screenshots/video-vorschau.png" width="240" alt="Schnelle Vorschau mit Einblendung „Schritt 2 – Tomaten kurz anbraten“">
+</p>
+
+<sub>Bilder im Beispiel sind gezeichnete Platzhalter.</sub>
+
 ### 💬 Feedback pro Schritt – auch von Gästen
 
 Veröffentlichte Rezepte kann jeder ohne Anmeldung nachkochen und zu jedem Schritt eine Anmerkung schreiben („eine Minute länger köcheln“). Gast-Kommentare werden erst nach **Freigabe** öffentlich (Beispiel ganz oben, rechts).
