@@ -728,6 +728,15 @@ function lightbox(r, m, onChange) {
 }
 
 /** Diashow der Fotos/Videos eines Schritts: läuft von selbst, lässt sich anhalten, wischen, antippen. */
+// Zutatenfotos als Collage (Haken in der Shotliste) – nur Fotos, volle Breite; antippen = Großansicht
+function ingCollage(r, list, onChange) {
+  const pics = list.filter((m) => m.kind === 'image');
+  if (!r.zutaten_collage || pics.length < 2) return null;
+  const n = pics.length <= 4 ? pics.length : 'viele';
+  return h('div', { class: `ing-collage n${n}` }, pics.map((m) =>
+    h('img', { src: m.url, alt: m.caption || '', title: m.caption || '', onerror: retryMedia, onclick: () => lightbox(r, m, onChange) })));
+}
+
 function slideshow(r, list, { onChange } = {}) {
   if (!list.length) return null;
   const many = list.length > 1;
@@ -898,7 +907,7 @@ async function viewRecipe(id) {
       r.ingredients.some((i) => i.optional) && [h('div', { class: 'kicker', style: { color: 'var(--tomate)', marginTop: '10px' } }, 'Optional dazu'),
         h('ul', { class: 'ing' }, r.ingredients.filter((i) => i.optional).map((i) => h('li', {}, h('span', {}, i.amount && h('b', {}, i.amount + ' '), i.name),
           h('span', { class: 'p' }, i.price_text || euro(i.price)))))],
-      slideshow(r, ingPics, { onChange: reload })),
+      ingCollage(r, ingPics, reload) || slideshow(r, ingPics, { onChange: reload })),
     h('div', { class: 'card' },
       h('div', { class: 'row' }, h('h2', {}, 'So geht’s'), h('div', { class: 'spacer' }),
         openCount ? h('span', { class: 'badge red' }, `${openCount} offene Anmerkungen`) : null),
