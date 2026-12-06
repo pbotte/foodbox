@@ -9,18 +9,27 @@
   .druckleiste { position: sticky; top: 0; z-index: 5; display: flex; gap: 10px; justify-content: center; align-items: center;
     padding: 10px; background: #2b2a26; color: #fff; font: 14px system-ui, sans-serif; }
   .druckleiste button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 0; background: #6f9a3b; color: #fff; cursor: pointer; }
+  .druckleiste button.zweit { background: #55524a; }
+  .druckleiste button:disabled { opacity: .5; cursor: wait; }
+  .druckleiste .status { opacity: .8; min-width: 12em; }
   .fuss .qr svg { width: 100%; height: 100%; display: block; }
   .zutatenfoto.mit-bild, .schritt .foto.mit-bild { padding: 0; border: none; background: none; }
   .zutatenfoto.mit-bild img, .schritt .foto.mit-bild img { width: 100%; height: 100%; object-fit: cover; border-radius: 3mm; display: block; }
   .zutatenfoto.mit-bild { min-height: 0; }
   @media print { .druckleiste { display: none; } }
-  @media screen and (max-width: 1150px) { body { zoom: .6; } }
+  @media screen and (max-width: 1150px) { body:not(.export) { zoom: .6; } }
 </style>
 </head>
 <body>
-<div class="druckleiste">Querformat · Ränder „keine“ · Hintergrundgrafiken an <button onclick="print()">Drucken / PDF</button></div>
+<div class="druckleiste">
+  <button id="pdf-laden" disabled>⬇ PDF herunterladen</button>
+  <button id="pdf-drucken" class="zweit" disabled>🖨 PDF drucken</button>
+  <span class="status" id="pdf-status">Lädt …</span>
+</div>
 <div id="karte"><p style="text-align:center;font-family:sans-serif">Lädt …</p></div>
 <script src="qr.js"></script>
+<script src="vendor/pdf/modern-screenshot.js"></script>
+<script src="vendor/pdf/jspdf.umd.min.js"></script>
 <script src="karte.js"></script>
 </body>
 </html>

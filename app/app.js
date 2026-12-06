@@ -716,7 +716,7 @@ async function viewRecipe(id) {
       anleger && h('a', { class: 'btn big', href: `#/r/${id}/shots` }, '📷 Shotliste'),
       anleger && h('a', { class: 'btn', href: `#/r/${id}/bearbeiten` }, '✎ Bearbeiten'),
       anleger && h('a', { class: 'btn', href: `#/video/${id}` }, '🎬 Video-Export'),
-      h('a', { class: 'btn', href: `karte.html?id=${id}`, target: '_blank' }, '🖨 Karte drucken')),
+      h('a', { class: 'btn', href: `karte.html?id=${id}`, target: '_blank' }, '📄 Rezeptkarte als PDF')),
     h('div', { class: 'facts' },
       h('div', { class: 'fact price' }, h('b', {}, `${p.prefix} ${euro(p.sum)}`), h('span', {}, 'Tüte gesamt')),
       h('div', { class: 'fact' }, h('b', {}, r.portions), h('span', {}, 'Portionen')),
@@ -975,7 +975,7 @@ async function viewEditor(id, startStep = 0) {
       h('div', { class: 'actions' },
         h('a', { class: 'btn', href: `#/r/${r.id}/kochen`, onclick: () => { leaveGuard = null; } }, '🍳 Kochmodus'),
         h('a', { class: 'btn', href: `#/r/${r.id}`, onclick: () => { leaveGuard = null; } }, 'Zum Rezept'),
-        h('a', { class: 'btn', href: `karte.html?id=${r.id}`, target: '_blank' }, '🖨 Karte ansehen')),
+        h('a', { class: 'btn', href: `karte.html?id=${r.id}`, target: '_blank' }, '📄 Rezeptkarte als PDF')),
     ];
   }
   draw();
