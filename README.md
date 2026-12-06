@@ -37,10 +37,18 @@ Wo man warten muss, gibt es einen **Timer** mit −1′/+30″/+1′/+5′, Paus
 
 ### ✍️ Rezept-Assistent mit Preisliste
 
-In 5 Schritten zum Rezept: Grunddaten → Zutaten → Zubereitung → Tipps → Prüfen. Schritte, Tipps und Variationen lassen sich einfach formatieren – **fett**, *kursiv*, Aufzählungen, Nummerierungen und Zeilenumbrüche (Knopfleiste oder `**fett**`, `*kursiv*`, `- `, `1. `). Zutaten werden aus der **Preisliste des Ladens** vorgeschlagen, Tütenpreis und Preis pro Portion rechnen live mit. Ungespeicherte Eingaben bleiben als Entwurf auf dem Gerät.
+In 5 Schritten zum Rezept: Grunddaten → Zutaten → Zubereitung → Tipps → Prüfen. Zutaten werden aus der **Preisliste des Ladens** vorgeschlagen, Tütenpreis und Preis pro Portion rechnen live mit. Ungespeicherte Eingaben bleiben als Entwurf auf dem Gerät.
 
 <p align="center">
   <img src="docs/screenshots/assistent.png" width="240" alt="Rezept-Assistent: Zutaten mit Preisen und Tütenpreis">
+</p>
+
+Schritte, Tipps und Variationen lassen sich **formatieren**: fett, kursiv, Aufzählungen, Nummerierungen und Zeilenumbrüche – per Knopfleiste oder direkt mit `**fett**`, `*kursiv*`, `- ` und `1. ` am Zeilenanfang. So erscheint es in der Rezeptansicht, im Kochmodus und auf der Rezeptkarte.
+
+<p align="center">
+  <img src="docs/screenshots/formatierung-editor.png" width="240" alt="Editor: Schritt mit Knopfleiste für fett, kursiv, Aufzählung und Nummerierung">&nbsp;
+  <img src="docs/screenshots/formatierung-rezept.png" width="240" alt="Rezeptansicht: derselbe Schritt mit Aufzählung, kursiv und fett">&nbsp;
+  <img src="docs/screenshots/formatierung-kochmodus.png" width="240" alt="Kochmodus: formatierter Schritt in großer Schrift">
 </p>
 
 ### 📷 Fotos, Videos und Shotliste
