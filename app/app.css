@@ -254,6 +254,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--gruen); out
 @keyframes blink { 50% { opacity: .5; } }
 .checklist label { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px dotted var(--linie); font-size: 1.1rem; }
 .checklist input { width: 22px; height: 22px; accent-color: var(--gruen); }
+.cook .cookx { font-size: 1.1rem; }
 .checklist label.got { color: var(--grau); text-decoration: line-through; }
 
 .steptimer { background: #fff; border: 1px solid var(--linie); border-radius: 12px; padding: 10px 12px; margin: 4px 0 12px; }

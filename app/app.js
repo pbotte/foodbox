@@ -492,6 +492,8 @@ function priceInfo(r) {
   return { sum, used, missing, partial, per: used / (r.portions || 4), prefix: missing ? 'ab' : 'ca.' };
 }
 // „2 EL Olivenöl, 1 TL Salz, Pfeffer“ – oder der alte Freitext
+// Geräte-Freitext („Ein Topf, eine Pfanne“ / „Ofen: 200 °C · ein Blech“) als abhakbare Einträge
+const gearItems = (r) => (r.equipment || '').split(/\s*(?:[,;·•\n]|\s\+\s)\s*/).filter(Boolean).map((t) => ({ id: 'g:' + t, name: t }));
 const pantryText = (r) => r.ingredients.filter((i) => i.pantry).map((i) => [i.amount, i.name].filter(Boolean).join(' ')).join(', ') || r.pantry || '';
 // Preis-Spalte: Packung und Preis, z. B. „Glas 350 g · 2,49 €“
 const priceLabel = (i) => [i.pack, i.price_text || euro(i.price)].filter(Boolean).join(' · ');
@@ -1526,13 +1528,16 @@ async function viewCook(id, page) {
   } : null;
   // Schritt-Punkte oben: zeigen, was schon abgehakt ist; antippen springt hin
   const dots = h('div', { class: 'dots-cook' },
-    h('button', { type: 'button', class: 'dc' + (page === 0 ? ' cur' : '') + (r.ingredients.filter(isBag).every((i) => haken(id).ings.includes(i.id)) ? ' done' : ''),
+    h('button', { type: 'button', class: 'dc' + (page === 0 ? ' cur' : '') + ([...r.ingredients.filter((i) => isBag(i) || i.pantry), ...gearItems(r)].every((i) => haken(id).ings.includes(i.id)) ? ' done' : ''),
       title: 'Zutaten', onclick: () => goto(0) }, '🛍'),
     r.steps.map((st, n) => h('button', { type: 'button', class: 'dc' + (page === n + 1 ? ' cur' : '') + (haken(id).steps.includes(st.id) ? ' done' : ''),
       title: `Schritt ${n + 1}`, onclick: () => goto(n + 1) }, haken(id).steps.includes(st.id) ? '✓' : n + 1)));
 
   if (page === 0) {
-    const ing = r.ingredients.filter(isBag);
+    const bag = r.ingredients.filter(isBag);
+    const vorrat = r.ingredients.filter((i) => i.pantry);
+    const gear = gearItems(r);
+    const ing = [...bag, ...vorrat, ...gear];
     const countLine = h('p', { class: 'small', style: { fontWeight: 600 } });
     const updCount = () => {
       const n = ing.filter((i) => haken(id).ings.includes(i.id)).length;
@@ -1540,20 +1545,24 @@ async function viewCook(id, page) {
       countLine.style.color = n === ing.length && n ? 'var(--gruen-dunkel)' : 'var(--grau)';
     };
     updCount();
+    const tick = (i) => {
+      const on = haken(id).ings.includes(i.id);
+      const lab = h('label', { class: on ? 'got' : '' },
+        h('input', { type: 'checkbox', checked: on, onchange: (e) => {
+          hakenToggle(id, 'ings', i.id); lab.classList.toggle('got', e.target.checked); updCount();
+        } }), h('span', {}, i.amount && h('b', {}, i.amount + ' '), i.name));
+      return lab;
+    };
     content = [
       h('div', { class: 'kicker' }, r.title), h('h1', {}, 'Alles in der Tüte?'),
       h('p', { class: 'muted' }, 'Abhaken, was da ist – beim Einkauf oder beim Bereitlegen.'),
-      h('div', { class: 'checklist' }, ing.map((i) => {
-        const on = haken(id).ings.includes(i.id);
-        const lab = h('label', { class: on ? 'got' : '' },
-          h('input', { type: 'checkbox', checked: on, onchange: (e) => {
-            hakenToggle(id, 'ings', i.id); lab.classList.toggle('got', e.target.checked); updCount();
-          } }), h('span', {}, i.amount && h('b', {}, i.amount + ' '), i.name));
-        return lab;
-      })),
+      h('div', { class: 'checklist' }, bag.map(tick)),
+      vorrat.length ? [h('div', { class: 'kicker', style: { color: 'var(--grau)', marginTop: '14px' } }, 'Aus dem Vorrat'),
+        h('div', { class: 'checklist' }, vorrat.map(tick))]
+        : r.pantry && h('p', { class: 'muted cookx' }, 'Aus dem Vorrat: ', r.pantry),
+      gear.length ? [h('div', { class: 'kicker', style: { color: 'var(--grau)', marginTop: '14px' } }, 'Geräte'),
+        h('div', { class: 'checklist' }, gear.map(tick))] : null,
       countLine,
-      pantryText(r) && h('p', { class: 'muted' }, 'Aus dem Vorrat: ', pantryText(r)),
-      r.equipment && h('p', { class: 'muted' }, r.equipment),
       slideshow(r, mediaOf(r, 'zutaten'), { onChange: reload }),
       anleger && [h('div', { class: 'hint' }, '📷 Jetzt ist der beste Moment für das Zutatenfoto: alles nebeneinander, von oben, Tageslicht.'),
         h('div', { class: 'capture' }, captureButtons({ recipe_id: id, slot: 'zutaten' }, reload, { video: false }))],
