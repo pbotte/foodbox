@@ -338,8 +338,13 @@ td input, td select { margin: 0; padding: 6px 8px; }
 .ss-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 28px 12px 22px; background: linear-gradient(transparent, rgba(0,0,0,.75)); color: #fff; font-size: .95rem; line-height: 1.3; pointer-events: none; }
 .ss-cap .n { font-size: .72rem; opacity: .8; margin-right: 8px; font-variant-numeric: tabular-nums; }
 .ss-dots { position: absolute; bottom: 7px; left: 0; right: 0; display: flex; justify-content: center; gap: 6px; }
-.ss-dot { width: 8px; height: 8px; border-radius: 50%; border: 0; padding: 0; background: rgba(255,255,255,.45); cursor: pointer; }
-.ss-dot.on { background: #fff; }
+.ss-dots { align-items: center; }
+.ss-dot { position: relative; overflow: hidden; width: 8px; height: 8px; border-radius: 99px; border: 0; padding: 0; background: rgba(255,255,255,.45); cursor: pointer; transition: width .25s ease; }
+/* Der aktuelle Punkt wird zum Fortschrittsbalken */
+.ss-dot.on { width: 28px; }
+.ss-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #fff; border-radius: inherit; }
+@keyframes ss-fill { from { width: 0; } to { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .ss-dot { transition: none; } }
 .ss-play { position: absolute; top: 8px; right: 8px; width: 38px; height: 38px; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: .95rem; cursor: pointer; }
 .ss-prev, .ss-next { position: absolute; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgba(0,0,0,.35); color: #fff; font-size: 1.4rem; line-height: 1; cursor: pointer; }
 .ss-prev { left: 6px; } .ss-next { right: 6px; }

@@ -743,8 +743,12 @@ function slideshow(r, list, { onChange } = {}) {
   let i = 0, playing = many, timer = null;
   const stage = h('div', { class: 'ss-stage' });
   const cap = h('div', { class: 'ss-cap' });
+  // Punkte unten; der aktuelle wird zum Fortschrittsbalken (Fotos: Anzeigedauer, Videos: Abspielposition)
+  const SLIDE_MS = 4000;
+  let left = SLIDE_MS, started = 0;
   const dots = many ? h('div', { class: 'ss-dots' }, list.map((_, n) => h('button', { type: 'button', class: 'ss-dot', 'aria-label': `Bild ${n + 1}`,
-    onclick: (e) => { e.stopPropagation(); show(n); } }))) : null;
+    onclick: (e) => { e.stopPropagation(); show(n); } }, h('span', { class: 'ss-fill' })))) : null;
+  const fill = () => dots && dots.children[i].firstChild;
   const playBtn = many ? h('button', { type: 'button', class: 'ss-play', onclick: (e) => { e.stopPropagation(); playing = !playing; syncPlay(); schedule(); } }) : null;
   const nav = (d, cls, label) => many ? h('button', { type: 'button', class: cls, 'aria-label': label, onclick: (e) => { e.stopPropagation(); show(i + d); } }, d < 0 ? '‹' : '›') : null;
   const el = h('div', { class: 'slideshow' }, stage, nav(-1, 'ss-prev', 'Voriges Bild'), nav(1, 'ss-next', 'Nächstes Bild'), playBtn, cap, dots);
@@ -756,8 +760,26 @@ function slideshow(r, list, { onChange } = {}) {
   }
   function schedule() {
     clearTimeout(timer);
-    if (!playing || !many || list[i].kind === 'video') return; // Videos wechseln am Ende
-    timer = setTimeout(() => { if (el.isConnected) show(i + 1); }, 4000);
+    if (!many || list[i].kind === 'video') return; // Videos wechseln am Ende
+    const f = fill();
+    if (!playing) { // anhalten: Restzeit merken, Balken bleibt stehen
+      if (started) left = Math.max(0, left - (Date.now() - started));
+      started = 0; f.style.animationPlayState = 'paused';
+      return;
+    }
+    started = Date.now(); f.style.animationPlayState = 'running';
+    timer = setTimeout(() => { if (el.isConnected) show(i + 1); }, left);
+  }
+  // Balken eines Videos folgt der Abspielposition im gemerkten Ausschnitt
+  function trackVideo(v, m) {
+    const f = fill();
+    const tick = () => {
+      if (!v.isConnected) return;
+      const { a, b } = trimOf(m), end = Math.min(b, v.duration || Infinity);
+      f.style.width = (isFinite(end) && end > a ? Math.min(1, Math.max(0, (v.currentTime - a) / (end - a))) * 100 : 0) + '%';
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   }
   function show(n) {
     i = (n + list.length) % list.length;
@@ -775,7 +797,13 @@ function slideshow(r, list, { onChange } = {}) {
     stage.replaceChildren(media);
     cap.replaceChildren(many ? h('span', { class: 'n' }, `${i + 1}/${list.length}`) : null, m.caption || '');
     cap.hidden = !many && !m.caption;
-    dots && [...dots.children].forEach((d, k) => d.classList.toggle('on', k === i));
+    if (dots) {
+      [...dots.children].forEach((d, k) => { d.classList.toggle('on', k === i); d.firstChild.removeAttribute('style'); });
+      left = SLIDE_MS; started = 0;
+      const f = fill();
+      if (m.kind === 'video') trackVideo(media, m);
+      else { f.style.animation = `ss-fill ${SLIDE_MS}ms linear forwards`; f.style.animationPlayState = 'paused'; }
+    }
     syncPlay(); schedule();
   }
   let x0 = null;
