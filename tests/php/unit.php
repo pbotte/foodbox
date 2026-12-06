@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/../../app/lib/bootstrap.php';
 require __DIR__ . '/../../app/lib/recipes.php';
+require __DIR__ . '/../../app/lib/media.php';
 
 $fails = 0;
 $count = 0;
@@ -64,6 +65,98 @@ check('schema sqlite autoinc', true, str_contains(schema_statements('sqlite')[0]
 $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 foreach (schema_statements('sqlite') as $sql) $pdo->exec($sql);
 check('schema sqlite gültig', 7, (int)$pdo->query("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'fb_%'")->fetchColumn());
+
+// ---------- Drehen: MP4-Matrix ----------
+function box(string $type, string $payload): string { return pack('N', 8 + strlen($payload)) . $type . $payload; }
+function tkhd(array $m, int $w, int $h): string
+{
+    return box('tkhd', "\0\0\0\x03" . str_repeat("\0", 20) . str_repeat("\0", 8) . str_repeat("\0", 8)
+        . pack('N9', ...array_map(fn($x) => $x & 0xFFFFFFFF, $m)) . pack('NN', $w << 16, $h << 16));
+}
+function hdlr(string $kind): string { return box('hdlr', "\0\0\0\0" . "\0\0\0\0" . $kind . str_repeat("\0", 13)); }
+function mp4_file(array $m): string
+{
+    $id = [0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000];
+    return box('ftyp', 'isom' . "\0\0\0\x01" . 'isom')
+        . box('moov', box('trak', tkhd($m, 320, 240) . box('mdia', hdlr('vide')))
+            . box('trak', tkhd($id, 0, 0) . box('mdia', hdlr('soun'))))
+        . box('mdat', str_repeat("\x55", 64));
+}
+function matrices(string $path): array
+{
+    $d = file_get_contents($path);
+    $out = [];
+    for ($p = 0; ($p = strpos($d, 'tkhd', $p)) !== false; $p += 4) {
+        $v = array_values(unpack('N9', substr($d, $p + 4 + 40, 36)));
+        $out[] = array_map(fn($x) => $x >= 0x80000000 ? $x - 0x100000000 : $x, $v);
+    }
+    return $out;
+}
+$identity = [0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000];
+$tmp = tempnam(sys_get_temp_dir(), 'fbmp4');
+file_put_contents($tmp, mp4_file($identity));
+$before = file_get_contents($tmp);
+mp4_rotate($tmp, 90);
+[$vid, $aud] = matrices($tmp);
+check('mp4 90 matrix', [0, 0x10000, 0, -0x10000, 0, 0, 240 << 16, 0, 0x40000000], $vid);
+check('mp4 audio unverändert', $identity, $aud);
+check('mp4 länge gleich', strlen($before), filesize($tmp));
+mp4_rotate($tmp, 270);
+check('mp4 90+270 = 0', $identity, matrices($tmp)[0]);
+mp4_rotate($tmp, 180);
+check('mp4 180', [-0x10000, 0, 0, 0, -0x10000, 0, 320 << 16, 240 << 16, 0x40000000], matrices($tmp)[0]);
+// iPhone-Hochkant (90°) noch einmal um 90° → 180°
+file_put_contents($tmp, mp4_file([0, 0x10000, 0, -0x10000, 0, 0, 240 << 16, 0, 0x40000000]));
+mp4_rotate($tmp, 90);
+check('mp4 hochkant +90', [-0x10000, 0, 0, 0, -0x10000, 0, 320 << 16, 240 << 16, 0x40000000], matrices($tmp)[0]);
+file_put_contents($tmp, box('ftyp', 'isom') . box('mdat', 'x'));
+$err = null;
+try { mp4_rotate($tmp, 90); } catch (RuntimeException $e) { $err = $e->getMessage(); }
+check('mp4 ohne moov', true, str_contains((string)$err, 'moov'));
+file_put_contents($tmp, box('ftyp', 'isom') . pack('N', 999) . 'moov');
+$err = null;
+try { mp4_rotate($tmp, 90); } catch (RuntimeException $e) { $err = $e->getMessage(); }
+check('mp4 kaputt', true, str_contains((string)$err, 'beschädigt'));
+unlink($tmp);
+
+// ---------- Drehen: Fotos (GD) ----------
+if (function_exists('imagerotate')) {
+    $isRed = function (string $path, int $x, int $y): bool {
+        $im = imagecreatefromstring(file_get_contents($path));
+        $c = imagecolorat($im, $x, $y);
+        return (($c >> 16) & 255) > 180 && (($c >> 8) & 255) < 90;
+    };
+    // 40×20, rotes Feld oben links
+    $im = imagecreatetruecolor(40, 20);
+    imagefill($im, 0, 0, imagecolorallocate($im, 255, 255, 255));
+    imagefilledrectangle($im, 0, 0, 9, 9, imagecolorallocate($im, 255, 0, 0));
+    $src = tempnam(sys_get_temp_dir(), 'fbimg');
+    $dst = $src . '.out';
+    imagepng($im, $src);
+    rotate_image_file($src, $dst, 'image/png', 90);
+    check('png 90 maße', [20, 40], array_slice(getimagesize($dst), 0, 2));
+    check('png 90 rot oben rechts', true, $isRed($dst, 15, 5));
+    rotate_image_file($src, $dst, 'image/png', 270);
+    check('png 270 rot unten links', true, $isRed($dst, 5, 35));
+
+    // JPEG mit EXIF-Ausrichtung 6 (Handy hochkant): erst EXIF anwenden, dann drehen
+    ob_start(); imagejpeg($im, null, 95); $jpg = ob_get_clean();
+    $tiff = 'MM' . pack('nN', 42, 8) . pack('n', 1) . pack('nnNnn', 0x0112, 3, 1, 6, 0) . pack('N', 0);
+    $app1 = "\xFF\xE1" . pack('n', 2 + 6 + strlen($tiff)) . "Exif\0\0" . $tiff;
+    file_put_contents($src, substr($jpg, 0, 2) . $app1 . substr($jpg, 2));
+    check('exif orientation', 6, jpeg_orientation($src));
+    rotate_image_file($src, $dst, 'image/jpeg', 90);
+    check('jpg exif6 +90 maße', [40, 20], array_slice(getimagesize($dst), 0, 2));
+    check('jpg exif6 +90 rot unten rechts', true, $isRed($dst, 35, 15));
+    check('jpg ohne exif', 1, jpeg_orientation($dst));
+    @unlink($src); @unlink($dst);
+} else {
+    fwrite(STDERR, "Hinweis: GD fehlt – Foto-Drehtests übersprungen\n");
+}
+
+// app_version: stabil und 16 Hex-Zeichen
+check('app_version format', 1, preg_match('/^[0-9a-f]{16}$/', app_version()));
+check('app_version stabil', app_version(), app_version());
 
 echo "$count Prüfungen, $fails Fehler\n";
 exit($fails ? 1 : 0);

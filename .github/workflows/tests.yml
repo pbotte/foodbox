@@ -33,7 +33,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: pdo, pdo_sqlite, mbstring, fileinfo
+          extensions: pdo, pdo_sqlite, mbstring, fileinfo, gd
           coverage: none
 
       - uses: actions/setup-python@v5

@@ -3,10 +3,14 @@ declare(strict_types=1);
 
 require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/recipes.php';
+require __DIR__ . '/lib/media.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
+
+// Versionsabfrage der App: ohne Sitzung und Datenbank, damit sie billig ist und immer antwortet.
+if (($_GET['action'] ?? '') === 'version') json_out(['version' => app_version()]);
 
 if (!cfg()) fail('Die App ist noch nicht eingerichtet – bitte install.php aufrufen.', 503);
 
@@ -257,6 +261,16 @@ try {
                 q('UPDATE fb_media SET slot = ?, step_id = ?, pos = ? WHERE id = ?', [$slot, $stepId, $pos, $m['id']]);
             }
             json_out(['media' => media_out(q('SELECT * FROM fb_media WHERE id = ?', [$m['id']])->fetch())]);
+
+        case 'media_rotate':
+            // Foto/Video um 90°, 180° oder 270° im Uhrzeigersinn drehen
+            need_post();
+            require_anleger();
+            $m = q('SELECT * FROM fb_media WHERE id = ?', [(int)($in['id'] ?? 0)])->fetch();
+            if (!$m) fail('Medium nicht gefunden.', 404);
+            $row = rotate_media($m, (int)($in['deg'] ?? 0));
+            q('UPDATE fb_recipes SET updated_at = ? WHERE id = ?', [now(), $m['recipe_id']]);
+            json_out(['media' => media_out($row)]);
 
         case 'media_order':
             // Reihenfolge innerhalb eines Platzes (z. B. Fotos eines Schritts)

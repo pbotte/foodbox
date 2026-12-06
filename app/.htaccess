@@ -6,9 +6,10 @@ DirectoryIndex index.html
 </FilesMatch>
 AddType application/manifest+json .webmanifest
 <IfModule mod_headers.c>
-  <Files "sw.js">
+  # App-Dateien immer beim Server nachfragen (kurz, per ETag) – sonst lädt der Browser nach einem Update noch alte Dateien
+  <FilesMatch "\.(html|js|css|webmanifest)$">
     Header set Cache-Control "no-cache"
-  </Files>
+  </FilesMatch>
 </IfModule>
 
 # API-Schlüssel per "Authorization: Bearer …" an PHP durchreichen

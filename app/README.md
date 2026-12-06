@@ -19,7 +19,7 @@ Gegen Spam: unsichtbares Fallen-Feld für Bots und höchstens 8 Gast-Kommentare 
 - **Kochmodus**: ein Schritt pro Bildschirm, große Schrift, Bildschirm bleibt an, Timer aus den Minuten-Angaben, Wischen zum Blättern. Bei jedem Schritt Knöpfe für 📷 Foto und 🎬 Video und Schnell-Kommentare.
 - **Shotliste**: zeigt, welche Fotos für die Karte noch fehlen (fertiges Gericht, Zutaten, jeder Schritt), dazu der Reel-Ablauf (Uhr → Tür → Laden-Schwenk → Tisch → Tüte → Küche → Ergebnis) und Clips pro Schritt, jeweils mit Tipps zu Format und Länge.
 - **Mehrere Fotos/Videos pro Schritt** mit kurzem Kommentar und frei wählbarer Reihenfolge (Bild antippen → Kommentar, „← früher / später →“). In der Ansicht laufen sie als Diashow, die sich anhalten lässt.
-- **Fotos** werden vor dem Hochladen auf max. 2400 px verkleinert. **Videos** gehen in Häppchen hoch (klappt trotz kleiner PHP-Upload-Grenze und setzt nach Funkloch fort).
+- **Fotos** werden vor dem Hochladen auf max. 2400 px verkleinert. Anleger können Fotos und Videos in der Großansicht mit ↺/↻ in 90°-Schritten **drehen** (Fotos per GD, MP4/MOV-Videos verlustfrei über die Drehangabe in der Datei; WebM lässt sich nicht drehen). **Videos** gehen in Häppchen hoch (klappt trotz kleiner PHP-Upload-Grenze und setzt nach Funkloch fort).
 - **Video-Export**: schneidet Clips und Fotos eines Rezepts direkt im Browser (ffmpeg.wasm) zu einem stummen Hochformat-Video 9:16 zusammen, mit eingeblendeten Kommentaren, „Schritt N“ und wählbarer Bewegung für Fotos (Zoom, Schwenk). Mit schneller Vorschau auf der Seite. Beim ersten Mal lädt der Browser ca. 31 MB von unpkg.com. Am Computer deutlich schneller als am Handy.
 - **Rezeptkarte als PDF**: `karte.html?id=…` zeigt direkt das fertige PDF (A4 quer, 2 Seiten, 300 dpi, ohne Ränder) im PDF-Viewer des Browsers – mit den hochgeladenen Fotos und einem QR-Code zum Video-Link. Speichern und Drucken gehen dort; beim Drucken „Tatsächliche Größe“ / 100 % wählen. Das PDF entsteht im Browser und wird vom Service Worker unter `karte-pdf/Rezeptkarte-….pdf` ausgeliefert, damit es auch auf dem Handy im eigenen Viewer aufgeht.
 - **Installationshinweis auf Handys**: zeigt je nach Gerät, wie man Food Box als App auf den Startbildschirm legt (Android: Knopf „Installieren“, iPhone: Anleitung über „Teilen“, Instagram-/Facebook-Browser: Hinweis, im richtigen Browser zu öffnen). „Später“ blendet ihn für 14 Tage aus.
@@ -27,7 +27,7 @@ Gegen Spam: unsichtbares Fallen-Feld für Bots und höchstens 8 Gast-Kommentare 
 
 ## Installation auf einem PHP-Hoster
 
-Voraussetzungen: PHP 8.1 oder neuer mit PDO (MySQL oder SQLite) und `fileinfo` – das hat praktisch jeder Hoster (Strato, IONOS, all-inkl, Hetzner …). Apache mit `.htaccess` empfohlen.
+Voraussetzungen: PHP 8.1 oder neuer mit PDO (MySQL oder SQLite), `fileinfo` und `gd` (zum Drehen von Fotos) – das hat praktisch jeder Hoster (Strato, IONOS, all-inkl, Hetzner …). Apache mit `.htaccess` empfohlen.
 
 1. Im Kundenmenü des Hosters eine **MySQL-Datenbank** anlegen und Name, Benutzer und Passwort notieren.
 2. Den **Inhalt** des Ordners `foodbox-app` per FTP hochladen, z. B. nach `/foodbox`.
@@ -71,7 +71,7 @@ Technisch: dieselbe JSON-API (`api.php?action=…`) wie die App, angemeldet übe
 | `install.php`, `seed/` | Einrichtung und Startdaten |
 | `uploads/` | Fotos und Videos (Dateinamen zufällig, Skripte gesperrt) |
 
-Nach einer Änderung an den App-Dateien in `sw.js` die `VERSION` hochzählen, damit alle Geräte die neue Fassung laden.
+Neue Versionen erkennt die App selbst: `api.php?action=version` liefert einen Fingerabdruck aller App-Dateien. Ändert er sich, löscht die App beim nächsten Öffnen alle Caches (außer dem ffmpeg-Kern fürs Video) und lädt neu. Ist sie gerade offen, erscheint ein Hinweis mit „Jetzt aktualisieren“ und „Später“. Die `VERSION` in `sw.js` muss man nicht mehr hochzählen.
 
 ## Gut zu wissen
 

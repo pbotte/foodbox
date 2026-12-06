@@ -524,7 +524,6 @@ function retryMedia(e) {
 
 function lightbox(r, m, onChange) {
   let changed = false;
-  const close = () => { box.remove(); if (changed && onChange) onChange(); };
   const sibs = mediaOf(r, m.slot, m.slot === 'step' ? m.step_id : null);
   const idx = sibs.findIndex((x) => x.id === m.id);
   const stepOpts = r.steps.map((s, i) => h('option', { value: 'step:' + s.id }, `Schritt ${i + 1}`));
@@ -552,8 +551,40 @@ function lightbox(r, m, onChange) {
       await act(() => api('media_update', { body: { id: m.id, caption: e.target.value } }), 'Kommentar gespeichert');
       m.caption = e.target.value; changed = true;
     } }) : null;
+  // Drehen: sofort als Vorschau, gespeichert wird nach kurzer Pause (mehrere Klicks = eine Drehung)
+  const mediaEl = m.kind === 'video' ? h('video', { src: m.url, controls: true, autoplay: true, playsinline: true, onerror: retryMedia }) : h('img', { src: m.url, alt: '', onerror: retryMedia });
+  const canRotate = isAnleger() && (m.kind === 'image' ? m.mime !== 'image/gif' : /mp4|quicktime|m4v|3gpp/.test(m.mime || ''));
+  let turn = 0, rotTimer = null, rotating = null;
+  const info = h('div', { class: 'muted small', style: { color: '#bbb', marginTop: '6px' } });
+  const drawInfo = () => { info.textContent = m.width ? `${m.width}×${m.height} · ${m.width > m.height ? 'Querformat' : 'Hochformat'} · ${(m.size / 1048576).toFixed(1)} MB` : ''; };
+  drawInfo();
+  const preview = () => {
+    const q = ((turn % 360) + 360) % 360;
+    const s = q % 180 && mediaEl.offsetWidth && mediaEl.offsetHeight ? Math.min(mediaEl.offsetWidth, mediaEl.offsetHeight) / Math.max(mediaEl.offsetWidth, mediaEl.offsetHeight) : 1;
+    mediaEl.style.transition = 'transform .25s';
+    mediaEl.style.transform = q ? `rotate(${turn}deg) scale(${s})` : '';
+  };
+  const saveRotation = () => {
+    clearTimeout(rotTimer);
+    const deg = ((turn % 360) + 360) % 360;
+    if (!deg || rotating) return rotating;
+    rotating = (async () => {
+      try {
+        const res = await act(() => api('media_rotate', { body: { id: m.id, deg } }), 'Gedreht');
+        Object.assign(m, res.media); changed = true;
+        turn -= deg;
+        mediaEl.style.transition = 'none'; mediaEl.style.transform = '';
+        mediaEl.src = m.url; drawInfo();
+      } catch (e) { turn = 0; preview(); }
+      rotating = null;
+      if (((turn % 360) + 360) % 360) saveRotation(); // während des Speicherns weitergedreht
+    })();
+    return rotating;
+  };
+  const rotate = (d) => { turn += d; preview(); clearTimeout(rotTimer); rotTimer = setTimeout(saveRotation, 900); };
+  const close = async () => { await saveRotation(); box.remove(); if (changed && onChange) onChange(); };
   const box = h('div', { class: 'lightbox', onclick: (e) => { if (e.target === box) close(); } },
-    m.kind === 'video' ? h('video', { src: m.url, controls: true, autoplay: true, playsinline: true, onerror: retryMedia }) : h('img', { src: m.url, alt: '', onerror: retryMedia }),
+    mediaEl,
     capInput || (m.caption ? h('div', { class: 'lb-cap' }, m.caption) : null),
     isAnleger() && sibs.length > 1 && h('div', { class: 'row' },
       h('button', { class: 'btn small', disabled: idx === 0, onclick: () => move(-1) }, '← früher'),
@@ -561,14 +592,15 @@ function lightbox(r, m, onChange) {
       h('button', { class: 'btn small', disabled: idx === sibs.length - 1, onclick: () => move(1) }, 'später →')),
     h('div', { class: 'row' },
       isAnleger() && h('label', { style: { color: '#fff' } }, 'Platz: ', sel),
-      h('a', { class: 'btn small', href: m.url, download: '' }, 'Laden'),
+      canRotate && h('button', { class: 'btn small', title: 'Nach links drehen', 'aria-label': 'Nach links drehen', onclick: () => rotate(-90) }, '↺'),
+      canRotate && h('button', { class: 'btn small', title: 'Nach rechts drehen', 'aria-label': 'Nach rechts drehen', onclick: () => rotate(90) }, '↻'),
+      S.me && h('a', { class: 'btn small', href: m.url, download: '' }, 'Laden'),
       isAnleger() && h('button', { class: 'btn small danger', onclick: async () => {
         if (!confirm('Dieses ' + (m.kind === 'video' ? 'Video' : 'Foto') + ' löschen?')) return;
-        await act(() => api('media_delete', { body: { id: m.id } }), 'Gelöscht'); changed = true; close();
+        await act(() => api('media_delete', { body: { id: m.id } }), 'Gelöscht'); changed = true; turn = 0; close();
       } }, 'Löschen'),
       h('button', { class: 'btn small', onclick: close }, 'Schließen')),
-    m.width && h('div', { class: 'muted small', style: { color: '#bbb', marginTop: '6px' } },
-      `${m.width}×${m.height} · ${m.width > m.height ? 'Querformat' : 'Hochformat'} · ${(m.size / 1048576).toFixed(1)} MB`));
+    info);
   document.body.append(box);
 }
 
@@ -1580,8 +1612,60 @@ function renderInstallHint(platform) {
   document.body.append(box);
 }
 
+// ============================================================ Neue Version
+// Der Server meldet einen Fingerabdruck aller App-Dateien. Ändert er sich (neue Version hochgeladen),
+// werden alle Caches gelöscht und die Seite neu geladen. Den ffmpeg-Kern (31 MB) behalten wir.
+const VERSION_KEY = 'foodbox-version';
+const KEEP_CACHES = ['foodbox-ffmpeg-core'];
+async function serverVersion() {
+  try {
+    const res = await fetch('api.php?action=version', { cache: 'no-store', credentials: 'same-origin' });
+    return res.ok ? (await res.json()).version || null : null;
+  } catch (e) { return null; } // offline: nichts tun
+}
+async function applyUpdate(v) {
+  localStorage.setItem(VERSION_KEY, v);
+  try {
+    if (window.caches) await Promise.all((await caches.keys()).filter((k) => !KEEP_CACHES.includes(k)).map((k) => caches.delete(k)));
+    if (navigator.serviceWorker) await Promise.all((await navigator.serviceWorker.getRegistrations()).map((r) => r.unregister()));
+  } catch (e) { /* trotzdem neu laden */ }
+  location.reload();
+}
+function updateHint(v) {
+  if (document.getElementById('updatehint')) return;
+  const box = h('div', { id: 'updatehint', class: 'installhint', role: 'dialog', 'aria-label': 'Neue Version' },
+    h('img', { src: 'icons/icon-192.png', alt: '' }),
+    h('div', { class: 'ih-text' }, h('b', {}, 'Neue Version der Food Box'), h('div', {}, 'Jetzt aktualisieren oder später – beim nächsten Öffnen geschieht es von selbst.')),
+    h('div', { class: 'ih-btns' },
+      h('button', { class: 'btn small primary', onclick: () => {
+        if (S.uploads.length) { toast('Bitte warten, bis der Upload fertig ist.', true); return; }
+        box.remove(); applyUpdate(v);
+      } }, 'Jetzt aktualisieren'),
+      h('button', { class: 'btn small ghost', onclick: () => { checkVersion.later = v; box.remove(); } }, 'Später')));
+  document.body.append(box);
+}
+/** atStart: beim Öffnen der App sofort aktualisieren, sonst nur Hinweis anzeigen. Gibt true zurück, wenn neu geladen wird. */
+async function checkVersion(atStart = false) {
+  const v = await serverVersion();
+  if (!v) return false;
+  const known = localStorage.getItem(VERSION_KEY);
+  if (!known) { localStorage.setItem(VERSION_KEY, v); return false; } // erster Besuch
+  if (known === v || checkVersion.later === v) return false;
+  if (atStart && !S.uploads.length) {
+    toast('Neue Version – Food Box wird aktualisiert …');
+    await sleep(1200);
+    await applyUpdate(v);
+    return true;
+  }
+  updateHint(v);
+  return false;
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(); });
+setInterval(() => { if (document.visibilityState === 'visible') checkVersion(); }, 10 * 60 * 1000);
+
 // ============================================================ Start
 (async function boot() {
+  checkVersion(true); // nicht abwarten: bei schlechtem WLAN soll die App trotzdem sofort starten
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   try { S.timers = JSON.parse(sessionStorage.getItem('foodbox-timer') || '[]'); } catch (e) { S.timers = []; }
   try {

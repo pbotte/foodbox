@@ -1,5 +1,6 @@
 /* Service Worker: App-Hülle offline, Rezepte aus dem Cache, wenn das WLAN in der Küche hängt. */
-const VERSION = 'foodbox-v25';
+// Muss nicht mehr hochgezählt werden: die App erkennt neue Versionen selbst (api.php?action=version) und leert dann alle Caches.
+const VERSION = 'foodbox-v26';
 const PDF_CACHE = 'foodbox-karte-pdf'; // von karte.js erzeugte Rezeptkarten-PDFs
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'video.js', 'karte.html', 'karte.js', 'qr.js', 'karte.css', 'vendor/pdf/jspdf.umd.min.js', 'vendor/pdf/modern-screenshot.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'bilder/logo.png'];

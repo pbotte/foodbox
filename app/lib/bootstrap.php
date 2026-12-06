@@ -73,6 +73,24 @@ function chunk_size(): int
     return (int)max(256 * 1024, min(4 * 1024 * 1024, $limit - 64 * 1024));
 }
 
+/** Fingerabdruck aller App-Dateien: ändert sich mit jedem Hochladen einer neuen Version. */
+function app_version(): string
+{
+    $files = array_merge(
+        preg_grep('/\.(js|css|html|php|webmanifest)$/', glob(APP_ROOT . '/*') ?: []), // ohne GLOB_BRACE, das nicht jedes System kennt
+        glob(APP_ROOT . '/lib/*.php') ?: [],
+        glob(APP_ROOT . '/vendor/*/*.js') ?: []
+    );
+    $files = array_filter($files, fn($p) => basename($p) !== 'config.php');
+    sort($files);
+    $ctx = hash_init('sha256');
+    foreach ($files as $p) {
+        hash_update($ctx, substr($p, strlen(APP_ROOT)) . "\0");
+        hash_update_file($ctx, $p);
+    }
+    return substr(hash_final($ctx), 0, 16);
+}
+
 // ---------- Antworten ----------
 
 function json_out($data, int $code = 200): void

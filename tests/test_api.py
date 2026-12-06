@@ -1,5 +1,6 @@
 """Ende-zu-Ende-Tests der JSON-API (api.php) gegen einen echten `php -S` mit SQLite."""
 import os
+import struct
 import unittest
 from pathlib import Path
 
@@ -7,6 +8,23 @@ from server import ADMIN, APP, PHP, AppServer
 
 SRV: AppServer | None = None
 PNG = (APP / "icons" / "icon-192.png").read_bytes()
+
+
+def box(kind: bytes, payload: bytes) -> bytes:
+    return struct.pack(">I", 8 + len(payload)) + kind + payload
+
+
+def tiny_mp4(w=320, h=240) -> bytes:
+    """Minimales MP4 (nur Kopfdaten), reicht für Dateityp-Erkennung und Drehangabe."""
+    matrix = struct.pack(">9I", 0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000)
+    tkhd = box(b"tkhd", b"\0\0\0\x03" + bytes(36) + matrix + struct.pack(">II", w << 16, h << 16))
+    hdlr = box(b"hdlr", bytes(8) + b"vide" + bytes(13))
+    return (box(b"ftyp", b"isom\0\0\x02\0isomiso2mp41") + box(b"moov", box(b"trak", tkhd + box(b"mdia", hdlr)))
+            + box(b"mdat", bytes(256)))
+
+
+def png_size(data: bytes) -> tuple[int, int]:
+    return struct.unpack(">II", data[16:24])
 
 
 def setUpModule():
@@ -459,6 +477,62 @@ class UploadTest(Base):
         b = self.upload(self.admin, r2["id"], PNG).json["media"]
         self.assertEqual(self.admin.post("media_order", {"ids": [a["id"], b["id"]]}).status, 400)
         self.assertEqual(self.admin.post("media_order", {"ids": []}).status, 400)
+
+
+    def test_rotate_photo(self):
+        rec = self.new_recipe()
+        m = self.upload(self.admin, rec["id"], PNG).json["media"]
+        old = SRV.app_dir / m["url"]
+        r = self.admin.post("media_rotate", {"id": m["id"], "deg": 90})
+        self.assertEqual(r.status, 200, r.text)
+        n = r.json["media"]
+        self.assertNotEqual(n["url"], m["url"])  # neuer Name, damit kein Cache das alte Bild zeigt
+        self.assertFalse(old.exists())
+        data = (SRV.app_dir / n["url"]).read_bytes()
+        self.assertEqual(png_size(data), (192, 192))
+        self.assertEqual(n["size"], len(data))
+        self.assertEqual(self.admin.post("media_rotate", {"id": m["id"], "deg": 45}).status, 400)
+        self.assertEqual(self.admin.post("media_rotate", {"id": 999999, "deg": 90}).status, 404)
+
+        u, pw = self.new_user()
+        v = SRV.client()
+        v.login(u["email"], pw)
+        self.assertEqual(v.post("media_rotate", {"id": m["id"], "deg": 90}).status, 403)
+
+    def test_rotate_video_swaps_size(self):
+        rec = self.new_recipe()
+        mp4 = tiny_mp4()
+        r = self.admin.post_form("upload", {"upload_id": os.urandom(16).hex(), "offset": 0, "total": len(mp4),
+                                            "recipe_id": rec["id"], "slot": "cover", "width": 320, "height": 240},
+                                 {"chunk": ("x.mp4", mp4)})
+        self.assertEqual(r.status, 200, r.text)
+        m = r.json["media"]
+        self.assertEqual((m["kind"], m["mime"]), ("video", "video/mp4"))
+        n = self.admin.post("media_rotate", {"id": m["id"], "deg": 270}).json["media"]
+        self.assertEqual((n["width"], n["height"]), (240, 320))
+        data = (SRV.app_dir / n["url"]).read_bytes()
+        self.assertEqual(len(data), len(mp4))  # nur die Matrix ändert sich
+        i = data.index(b"tkhd") + 4 + 40
+        self.assertEqual(struct.unpack(">4i", data[i:i + 16]), (0, -0x10000, 0, 0x10000))
+
+
+class VersionTest(Base):
+    def test_version_public_and_stable(self):
+        a = SRV.client().get("version")
+        self.assertEqual(a.status, 200)
+        self.assertRegex(a.json["version"], r"^[0-9a-f]{16}$")
+        self.assertEqual(SRV.client().get("version").json, a.json)
+
+    def test_version_changes_with_app_files(self):
+        before = SRV.client().get("version").json["version"]
+        css = SRV.app_dir / "app.css"
+        old = css.read_bytes()
+        try:
+            css.write_bytes(old + b"\n/* neu */\n")
+            self.assertNotEqual(SRV.client().get("version").json["version"], before)
+        finally:
+            css.write_bytes(old)
+        self.assertEqual(SRV.client().get("version").json["version"], before)
 
 
 class UserTest(Base):

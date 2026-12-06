@@ -45,7 +45,7 @@ In 5 Schritten zum Rezept: Grunddaten → Zutaten → Zubereitung → Tipps → 
 
 ### 📷 Fotos, Videos und Shotliste
 
-Bei jedem Schritt im Kochmodus gibt es Knöpfe für Foto und Video. Die **Shotliste** zeigt, welche Bilder für die Rezeptkarte noch fehlen, und führt durch einen Reel-Ablauf. Mehrere Fotos/Videos pro Schritt lassen sich kommentieren, umsortieren und als Diashow ansehen. Videos gehen in Häppchen hoch – auch bei kleiner PHP-Upload-Grenze und nach einem Funkloch.
+Bei jedem Schritt im Kochmodus gibt es Knöpfe für Foto und Video. Die **Shotliste** zeigt, welche Bilder für die Rezeptkarte noch fehlen, und führt durch einen Reel-Ablauf. Mehrere Fotos/Videos pro Schritt lassen sich kommentieren, umsortieren, in 90°-Schritten drehen und als Diashow ansehen. Videos gehen in Häppchen hoch – auch bei kleiner PHP-Upload-Grenze und nach einem Funkloch.
 
 <p align="center">
   <img src="docs/screenshots/shotliste.png" width="240" alt="Shotliste für Rezeptkarte und Reel">
@@ -95,6 +95,7 @@ Die App hat eine JSON-API mit persönlichen API-Schlüsseln. Dazu gibt es ein Ko
 
 - **Vollständigkeits-Check** pro Rezept (Preise, kcal, Fotos, Video-Link …)
 - **Offline lesen**: einmal geöffnete Rezepte funktionieren auch ohne Netz
+- **Aktualisiert sich selbst**: Nach dem Hochladen einer neuen Version merkt die App das, leert ihre Caches und lädt neu, mit Hinweis, wenn sie gerade benutzt wird
 - **Einladen statt Registrieren**: Anleger legen Konten für weitere Nutzer an und vergeben die Rolle
 
 ## Aufbau
