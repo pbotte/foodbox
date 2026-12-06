@@ -43,7 +43,7 @@ function seiten(r) {
   const schritte = r.steps.slice(0, 6).map((s, i) => {
     const b = bild('step', s.id)[0];
     return `<div class="schritt"><div class="platzhalter foto${b ? ' mit-bild' : ''}">${b ? `<img src="${esc(b.url)}" alt="">` : `Foto Schritt ${i + 1}`}</div>
-      <div class="nr">${i + 1}</div><div class="text">${FbText.html(s.text)}</div></div>`;
+      <div class="nr">${i + 1}</div><div class="text">${FbText.flach(s.text)}</div></div>`;
   }).join('');
   const fertig = `<div class="schritt${cover ? ' fertig' : ''}"><div class="platzhalter foto">${cover ? `<img src="${esc(cover.url)}" alt="">` : 'Foto fertiges Gericht'}</div>
     <div class="nr" style="background:var(--gruen)">✓</div><p><b>Fertig – genießen!</b></p></div>`;
@@ -127,6 +127,7 @@ window.addEventListener('unhandledrejection', (e) => hinweis(`Fehler: ${esc(e.re
     const box = document.getElementById('karte');
     box.innerHTML = seiten(r);
     await bilderGeladen(box);
+    einpassen(box);
     const blob = await pdfErzeugen(r, box);
     box.remove();
     await pdfZeigen(blob, r);
@@ -141,6 +142,19 @@ const DPI = 300;
 function bilderGeladen(root) {
   return Promise.all([...root.querySelectorAll('img')].map((img) => img.complete ? null
     : new Promise((ok) => { img.addEventListener('load', ok, { once: true }); img.addEventListener('error', ok, { once: true }); })));
+}
+
+/* Passt die Rückseite nicht auf A4, schrittweise kompakter setzen (kleinere Schrift, niedrigere Fotos) */
+function einpassen(box) {
+  const s = box.querySelector('.hinten');
+  const unten = s?.querySelector('.unten');
+  if (!unten) return;
+  // passt, solange der untere Kasten innerhalb des Seitenrands endet
+  const passt = () => unten.getBoundingClientRect().bottom <= s.getBoundingClientRect().bottom - parseFloat(getComputedStyle(s).paddingBottom) + 1;
+  for (const stufe of ['eng', 'enger']) {
+    if (passt()) return;
+    s.classList.add(stufe);
+  }
 }
 
 async function pdfErzeugen(r, box) {

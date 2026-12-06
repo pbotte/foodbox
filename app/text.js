@@ -53,6 +53,27 @@ const FbText = (() => {
       : `<${b.type}${b.type === 'ol' && b.start !== 1 ? ` start="${b.start}"` : ''}>${b.items.map((i) => `<li>${lines(i)}</li>`).join('')}</${b.type}>`).join('');
   }
 
+  /* Wie html(), aber Aufzählungen laufen als Fließtext im Satz weiter (für die gedruckte Rezeptkarte, spart Platz):
+     "Sauce: / - 5 EL Nussbutter, / - 7 EL Sojasauce / und glatt rühren" → "Sauce: 5 EL Nussbutter, 7 EL Sojasauce und glatt rühren" */
+  function flach(text) {
+    const paras = [];
+    let prev = null;
+    const anhaengen = (s) => { const p = paras[paras.length - 1]; p[p.length - 1] += ' ' + s; };
+    for (const b of blocks(text)) {
+      if (b.type === 'p') {
+        if (prev && prev !== 'p') { anhaengen(b.lines[0]); paras[paras.length - 1].push(...b.lines.slice(1)); }
+        else paras.push([...b.lines]);
+      } else {
+        const s = b.items.map((x, i) => (b.type === 'ol' ? `${b.start + i}. ` : '')
+          + x.replace(/\s*\n\s*/g, ' ').trim().replace(/[,;]$/, '')).join(', ');
+        if (prev) anhaengen(s); else paras.push([s]);
+      }
+      prev = b.type;
+    }
+    if (paras.length === 1) return lines(paras[0].join('\n'));
+    return paras.map((p) => `<p>${lines(p.join('\n'))}</p>`).join('');
+  }
+
   /* Für die App: ein <span>/<div class="fbtext"> mit dem formatierten Text. */
   function node(text, tag) {
     const el = document.createElement(tag || 'div');
@@ -113,6 +134,6 @@ const FbText = (() => {
     return bar;
   }
 
-  return { html, node, plain, toolbar, esc };
+  return { html, flach, node, plain, toolbar, esc };
 })();
 if (typeof module !== 'undefined') module.exports = FbText;
