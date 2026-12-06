@@ -254,5 +254,5 @@ function next_media_pos(int $recipeId, string $slot, ?int $stepId): int
 
 function valid_slot(string $slot): bool
 {
-    return (bool)preg_match('/^(cover|zutaten|step|extra|szene:[a-z0-9_-]{1,30})$/', $slot);
+    return (bool)preg_match('/^(cover|zutaten|step|extra|szene:[a-z0-9_-]{1,30})$/D', $slot);
 }

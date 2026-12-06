@@ -89,6 +89,7 @@ Die App hat eine JSON-API mit persönlichen API-Schlüsseln. Dazu gibt es ein Ko
 | [`app/`](app) | die Web-App – diesen Ordner auf den Webspace hochladen ([Anleitung](app/README.md)) |
 | [`cli/`](cli) | `foodbox.py`, Kommandozeilen-Werkzeug für die API (nur Python-Standardbibliothek) |
 | [`.claude/skills/foodbox/`](.claude/skills/foodbox/SKILL.md) | Anleitung für Claude Code, um die Seite per Chat zu pflegen |
+| [`tests/`](tests) | automatische Tests für API, Kommandozeile und PHP-Hilfsfunktionen |
 
 ## Schnellstart lokal
 
@@ -97,6 +98,14 @@ cd app && php -S 127.0.0.1:8080
 ```
 
 Dann `http://127.0.0.1:8080/install.php` öffnen, „SQLite“ wählen und einen Anleger-Zugang anlegen. Die Beispielrezepte und die Beispiel-Preisliste lassen sich dabei übernehmen.
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests
+```
+
+Braucht nur PHP (mit `pdo_sqlite`) und Python 3.10+, keine weiteren Pakete. Die Tests kopieren `app/` in ein Temp-Verzeichnis, richten sie dort per `install.php` mit SQLite ein und prüfen gegen `php -S` die API (Anmeldung, Rechte, Rezepte, Uploads, Kommentar-Freigabe, Nutzer, API-Schlüssel), die Kommandozeile `cli/foodbox.py`, die Nachrüstung alter Datenbanken und die PHP-Hilfsfunktionen. Das Repository selbst bleibt unverändert. Der Browser-Teil (`app.js`, Video-Export) ist nicht abgedeckt.
 
 ## Installation beim Hoster
 

@@ -201,7 +201,7 @@ try {
             need_post();
             $u = require_anleger();
             $uploadId = (string)($in['upload_id'] ?? '');
-            if (!preg_match('/^[a-f0-9]{16,64}$/', $uploadId)) fail('Ungültige Upload-ID.');
+            if (!preg_match('/^[a-f0-9]{16,64}$/D', $uploadId)) fail('Ungültige Upload-ID.');
             $recipeId = (int)($in['recipe_id'] ?? 0);
             recipe_exists($recipeId);
             $slot = (string)($in['slot'] ?? '');
