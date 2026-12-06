@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 from server import APP, PHP, ROOT, AppServer
+from test_api import tiny_mp4
 
 CLI = ROOT / "cli" / "foodbox.py"
 spec = importlib.util.spec_from_file_location("foodbox_cli", CLI)
@@ -185,6 +186,20 @@ class CliAgainstServerTest(unittest.TestCase):
         self.run_cli("media-delete", media[0]["id"])
         media = self.admin.get("recipe", id=rid).json["recipe"]["media"]
         self.assertEqual([m["caption"] for m in media], ["Titelbild"])
+
+    def test_media_trim(self):
+        rid = self.admin.post("recipe_save", {"recipe": {"title": "Mit Video", "steps": [{"text": "A"}]}}).json["recipe"]["id"]
+        with tempfile.TemporaryDirectory() as d:
+            vid = Path(d) / "clip.mp4"
+            vid.write_bytes(tiny_mp4())
+            self.run_cli("upload", rid, vid, "--step", 1)
+        mid = self.admin.get("recipe", id=rid).json["recipe"]["media"][0]["id"]
+        self.assertIn("von 1.5 s bis 4 s", self.run_cli("media-trim", mid, "1.5", "4").stdout)
+        self.assertIn("[Schnitt 1.5–4 s]", self.run_cli("media", rid).stdout)
+        self.assertIn("bis zum Schluss", self.run_cli("media-trim", mid, "2").stdout)
+        self.assertIn("läuft wieder ganz", self.run_cli("media-trim", mid, "--reset").stdout)
+        self.assertNotIn("Schnitt", self.run_cli("media", rid).stdout)
+        self.assertIn("START", self.run_cli("media-trim", mid, ok=False).stderr)
 
     def test_call_and_errors(self):
         p = self.run_cli("call", "recipe", "--param", "id=999999", ok=False)

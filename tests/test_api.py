@@ -526,6 +526,41 @@ class UploadTest(Base):
         self.assertEqual(struct.unpack(">4i", data[i:i + 16]), (0, -0x10000, 0, 0x10000))
 
 
+    def test_trim_video(self):
+        rec = self.new_recipe()
+        mp4 = tiny_mp4()
+        m = self.admin.post_form("upload", {"upload_id": os.urandom(16).hex(), "offset": 0, "total": len(mp4),
+                                            "recipe_id": rec["id"], "slot": "cover"}, {"chunk": ("x.mp4", mp4)}).json["media"]
+        self.assertEqual((m["trim_start"], m["trim_end"]), (None, None))
+        upd = lambda **b: self.admin.post("media_update", {"id": m["id"], **b})
+
+        r = upd(trim_start=1.234, trim_end="4,5")
+        self.assertEqual(r.status, 200, r.text)
+        self.assertEqual((r.json["media"]["trim_start"], r.json["media"]["trim_end"]), (1.23, 4.5))
+        # Nur das Ende ändern, der Anfang bleibt
+        self.assertEqual(upd(trim_end=6).json["media"]["trim_start"], 1.23)
+        # Schnitt bleibt beim Drehen und Neuladen erhalten
+        self.admin.post("media_rotate", {"id": m["id"], "deg": 90})
+        got = next(x for x in self.admin.get("recipe", id=rec["id"]).json["recipe"]["media"] if x["id"] == m["id"])
+        self.assertEqual((got["trim_start"], got["trim_end"]), (1.23, 6.0))
+        # Ungültig: Ende zu früh, negativ, kein Zahlenwert
+        for bad in ({"trim_end": 1.5}, {"trim_start": -1}, {"trim_start": "abc"}, {"trim_start": 5.8}):
+            self.assertEqual(upd(**bad).status, 400, bad)
+        # Anfang 0 = nicht beschnitten; null setzt zurück
+        self.assertIsNone(upd(trim_start=0).json["media"]["trim_start"])
+        r = upd(trim_start=None, trim_end=None).json["media"]
+        self.assertEqual((r["trim_start"], r["trim_end"]), (None, None))
+        self.assertEqual(upd(trim_start=2).json["media"]["trim_end"], None)  # nur Anfang, bis zum Schluss
+
+        # Fotos lassen sich nicht beschneiden, Anschauer dürfen nicht
+        img = self.upload(self.admin, rec["id"], PNG).json["media"]
+        self.assertEqual(self.admin.post("media_update", {"id": img["id"], "trim_start": 1}).status, 400)
+        u, pw = self.new_user()
+        v = SRV.client()
+        v.login(u["email"], pw)
+        self.assertEqual(v.post("media_update", {"id": m["id"], "trim_start": 1}).status, 403)
+
+
 class VersionTest(Base):
     def test_version_public_and_stable(self):
         a = SRV.client().get("version")

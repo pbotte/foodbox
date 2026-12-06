@@ -32,6 +32,8 @@ function media_out(array $m): array
         'mime' => $m['mime'], 'size' => (int)$m['size'],
         'width' => int_or_null($m['width']), 'height' => int_or_null($m['height']),
         'pos' => (int)($m['pos'] ?? 0), 'caption' => $m['caption'] ?? null,
+        'trim_start' => isset($m['trim_start']) ? round((float)$m['trim_start'], 2) : null,
+        'trim_end' => isset($m['trim_end']) ? round((float)$m['trim_end'], 2) : null,
         'created_at' => $m['created_at'],
     ];
 }

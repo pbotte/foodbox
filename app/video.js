@@ -159,6 +159,19 @@ function drawFit(ctx, src, sw, sh, W, H, fit) {
   ctx.drawImage(src, (W - dw) / 2, (H - dh) / 2, dw, dh);
 }
 
+/** Länge eines Abschnitts im fertigen Video: eingestellte Sekunden, bei Clips höchstens bis zum gemerkten Ende. */
+function itemDur(it) {
+  const d = Math.max(0.5, +it.dur || 3);
+  if (it.m.kind !== 'video') return d;
+  const { a, b } = trimOf(it.m);
+  return Math.max(0.5, Math.min(d, b - a));
+}
+
+const trimNote = (m) => {
+  const { a, b } = trimOf(m);
+  return a || isFinite(b) ? ` · beschnitten ${fmtSec(a)} – ${isFinite(b) ? fmtSec(b) : 'Schluss'}` : '';
+};
+
 // ------------------------------------------------------------ Schnelle Vorschau (Canvas, ohne ffmpeg)
 /** Spielt die ausgewählten Clips und Fotos direkt im Browser ab: gleiche Reihenfolge, Längen, Bewegung und Texte wie im Export. */
 function previewPlayer(getChosen, opt, r) {
@@ -169,7 +182,7 @@ function previewPlayer(getChosen, opt, r) {
   let list = [], cur = 0, playing = false, raf = 0, imgStart = 0, imgElapsed = 0;
   const imgs = new Map(), prefit = new Map(), vids = new Map(), overlays = new Map();
 
-  const durOf = (it) => Math.max(0.5, +it.dur || 3);
+  const durOf = itemDur;
   const total = () => list.reduce((s, it) => s + durOf(it), 0);
   const loadImg = (url) => {
     if (!imgs.has(url)) {
@@ -218,7 +231,7 @@ function previewPlayer(getChosen, opt, r) {
   const elapsedNow = () => {
     const it = list[cur];
     if (!it) return 0;
-    if (it.m.kind === 'video') return vids.get(it.m.url)?.currentTime || 0;
+    if (it.m.kind === 'video') return Math.max(0, (vids.get(it.m.url)?.currentTime || 0) - trimOf(it.m).a);
     return playing ? (performance.now() - imgStart) / 1000 : imgElapsed;
   };
 
@@ -229,7 +242,9 @@ function previewPlayer(getChosen, opt, r) {
     if (!it) return;
     if (it.m.kind === 'video') {
       const v = videoEl(it.m.url);
-      try { v.currentTime = off; } catch (e) { /* noch keine Metadaten */ }
+      const at = trimOf(it.m).a + off; // ab dem gemerkten Anfang
+      if (v.readyState >= 1) v.currentTime = at;
+      else v.addEventListener('loadedmetadata', () => { if (list[cur] === it) v.currentTime = at; }, { once: true });
       if (playing) v.play().catch(() => {});
     } else {
       loadImg(it.m.url); imgElapsed = off; imgStart = performance.now() - off * 1000;
@@ -372,7 +387,9 @@ async function viewVideo(id) {
   mediaOf(r, 'cover').filter((m) => m.kind === 'image' && m !== cover).forEach((m) => items.push({ key: 'm' + m.id, m, group: 'Fertiges Gericht', label: '', caption: m.caption || '', on: false }));
   mediaOf(r, 'extra').forEach((m) => items.push({ key: 'm' + m.id, m, group: 'Sonstiges', label: '', caption: m.caption || '', on: false }));
   const opt = { res: '720', fit: 'cover', captions: true, labels: true, anim: 'zoomin' };
-  items.forEach((it) => { it.dur = it.m.kind === 'video' ? 5 : 3; if (it.m.kind !== 'video') it.anim = it.key === 'title' ? 'zoomout' : opt.anim; });
+  // Beschnittene Clips: anfangs ganz (bis 60 Sek.), sonst 5 Sek.
+  const clipLen = (m) => { const { a, b } = trimOf(m); return isFinite(b) ? Math.min(60, Math.round((b - a) * 10) / 10) : 5; };
+  items.forEach((it) => { it.dur = it.m.kind === 'video' ? clipLen(it.m) : 3; if (it.m.kind !== 'video') it.anim = it.key === 'title' ? 'zoomout' : opt.anim; });
   const sel = (key, choices, after) => h('select', { onchange: (e) => { opt[key] = e.target.value; if (after) after(); preview.refresh(); } },
     choices.map(([v, t]) => h('option', { value: v, selected: opt[key] === v }, t)));
   const chk = (key, text) => h('label', { class: 'vx-chk' }, h('input', { type: 'checkbox', checked: opt[key], onchange: (e) => { opt[key] = e.target.checked; preview.refresh(); } }), text);
@@ -381,16 +398,16 @@ async function viewVideo(id) {
   const summary = h('span', { class: 'muted small' });
   const updSummary = () => {
     const on = items.filter((i) => i.on);
-    summary.textContent = `${on.length} von ${items.length} ausgewählt · max. ${on.reduce((s, i) => s + (+i.dur || 0), 0)} Sek.`;
+    summary.textContent = `${on.length} von ${items.length} ausgewählt · max. ${Math.round(on.reduce((s, i) => s + itemDur(i), 0) * 10) / 10} Sek.`;
   };
   const drawList = () => {
     listEl.replaceChildren(...items.map((it, n) => h('div', { class: 'vx-item' + (it.on ? '' : ' off') },
       h('input', { type: 'checkbox', checked: it.on, 'aria-label': 'Ins Video übernehmen', onchange: (e) => { it.on = e.target.checked; drawList(); } }),
       h('button', { type: 'button', class: 'vx-thumb', title: 'In der Vorschau ansehen', onclick: () => { if (!it.on) { it.on = true; drawList(); } preview.playFrom(it.key); } }, it.m.kind === 'video'
-        ? [h('video', { src: it.m.url + '#t=0.5', muted: true, preload: 'metadata', playsinline: true, onerror: retryMedia }), h('span', { class: 'play' }, '▶')]
+        ? [h('video', { src: thumbSrc(it.m), muted: true, preload: 'metadata', playsinline: true, onerror: retryMedia }), h('span', { class: 'play' }, '▶')]
         : h('img', { src: it.m.url, loading: 'lazy', alt: '', onerror: retryMedia })),
       h('div', { class: 'vx-body' },
-        h('div', { class: 'small' }, h('b', {}, it.group), it.key === 'title' ? ' · Titelbild mit Rezeptname' : (it.m.kind === 'video' ? ' · Clip' : ' · Foto')),
+        h('div', { class: 'small' }, h('b', {}, it.group), it.key === 'title' ? ' · Titelbild mit Rezeptname' : (it.m.kind === 'video' ? ' · Clip' + trimNote(it.m) : ' · Foto')),
         h('input', { value: it.caption, maxlength: 120, placeholder: it.key === 'title' ? 'Untertitel (optional)' : 'Text zum Einblenden (leer = keiner)',
           oninput: (e) => { it.caption = e.target.value; preview.refresh(); } }),
         h('div', { class: 'row vx-opts' },
@@ -506,7 +523,7 @@ async function renderVideo(chosen, opt, r, ui) {
     for (let i = 0; i < n; i++) {
       if (ui.cancelled()) throw new Error('Abgebrochen');
       const it = chosen[i];
-      segBase = share * i; segDur = Math.max(0.5, +it.dur || 3);
+      segBase = share * i; segDur = itemDur(it);
       ui.setStatus(`${i + 1}/${n}: ${it.group} – lade …`); ui.setBar(segBase);
       const ext = (it.m.url.match(/\.(\w+)(?:[?#]|$)/) || [, it.m.kind === 'video' ? 'mp4' : 'jpg'])[1].toLowerCase();
       const inName = `in${i}.${ext}`, capName = `cap${i}.png`, seg = `seg${i}.mp4`;
@@ -517,7 +534,9 @@ async function renderVideo(chosen, opt, r, ui) {
       const anim = it.m.kind === 'video' ? null : ANIMS[it.anim] || ANIMS.none;
       let input, base;
       if (!anim || anim === ANIMS.none) {
-        input = it.m.kind === 'video' ? ['-i', inName] : ['-loop', '1', '-framerate', '30', '-i', inName];
+        // Clips ab dem gemerkten Anfang (-ss vor -i: schnell, beim Neukodieren trotzdem bildgenau)
+        const a = it.m.kind === 'video' ? trimOf(it.m).a : 0;
+        input = it.m.kind === 'video' ? [...(a ? ['-ss', String(a)] : []), '-i', inName] : ['-loop', '1', '-framerate', '30', '-i', inName];
         base = `[0:v]${fit(W, H)},fps=30,setsar=1[b];`;
       } else {
         // Ken-Burns: Bild doppelt so groß einpassen (weniger Ruckeln), dann pro Bild Ausschnitt wählen

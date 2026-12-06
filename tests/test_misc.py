@@ -41,6 +41,8 @@ class MigrationTest(unittest.TestCase):
                 ALTER TABLE fb_comments DROP COLUMN ip_hash;
                 ALTER TABLE fb_media DROP COLUMN pos;
                 ALTER TABLE fb_media DROP COLUMN caption;
+                ALTER TABLE fb_media DROP COLUMN trim_start;
+                ALTER TABLE fb_media DROP COLUMN trim_end;
                 ALTER TABLE fb_steps DROP COLUMN timer;
             """)
             db.commit()
@@ -56,7 +58,7 @@ class MigrationTest(unittest.TestCase):
             db = sqlite3.connect(srv.app_dir / "data" / "foodbox.sqlite")
             cols = lambda t: {r[1] for r in db.execute(f"PRAGMA table_info({t})")}
             self.assertLessEqual({"approved", "author_name", "ip_hash"}, cols("fb_comments"))
-            self.assertLessEqual({"pos", "caption"}, cols("fb_media"))
+            self.assertLessEqual({"pos", "caption", "trim_start", "trim_end"}, cols("fb_media"))
             self.assertIn("timer", cols("fb_steps"))
             self.assertIn("token_hash", cols("fb_tokens"))
             db.close()

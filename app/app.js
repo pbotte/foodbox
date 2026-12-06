@@ -517,8 +517,84 @@ function issues(r) {
 function mediaStrip(r, list, { canDelete = false, onChange } = {}) {
   if (!list.length) return null;
   return h('div', { class: 'strip' }, list.map((m) => h('button', { class: 'thumb', onclick: () => lightbox(r, m, onChange), title: m.kind === 'video' ? 'Video' : 'Foto' },
-    m.kind === 'video' ? [h('video', { src: m.url + '#t=0.5', muted: true, preload: 'metadata', playsinline: true, onerror: retryMedia }), h('span', { class: 'play' }, '▶')]
+    m.kind === 'video' ? [h('video', { src: thumbSrc(m), muted: true, preload: 'metadata', playsinline: true, onerror: retryMedia }), h('span', { class: 'play' }, '▶')]
       : h('img', { src: m.url, loading: 'lazy', alt: '', onerror: retryMedia }))));
+}
+
+// ------------------------------------------------------------ Videos beschneiden (nur gemerkt, die Datei bleibt ganz)
+/** Schnittgrenzen in Sekunden; b = Infinity heißt „bis zum Schluss“. */
+function trimOf(m) {
+  return { a: Math.max(0, +m.trim_start || 0), b: m.trim_end != null && m.trim_end !== '' ? +m.trim_end : Infinity };
+}
+const thumbSrc = (m) => `${m.url}#t=${trimOf(m).a + 0.5}`;
+const fmtSec = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0').replace('.', ',')}`;
+
+/**
+ * Lässt ein <video> nur den gemerkten Ausschnitt spielen: startet bei a, hört bei b auf.
+ * Spulen von Hand bleibt überall möglich. Am Ende: onEnd(), sonst bei loop von vorn, sonst anhalten.
+ * Die Grenzen werden bei jedem Ereignis neu aus m gelesen, Änderungen gelten also sofort.
+ */
+function applyTrim(v, m, { onEnd, loop } = {}) {
+  let last = 0, done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    v.pause();
+    if (onEnd) onEnd();
+    else if (loop) { v.currentTime = trimOf(m).a; v.play().catch(() => {}); }
+  };
+  v.addEventListener('loadedmetadata', () => { const { a } = trimOf(m); if (a) v.currentTime = a; });
+  v.addEventListener('seeking', () => { last = Infinity; done = false; });
+  const check = () => {
+    const t = v.currentTime, { b } = trimOf(m);
+    if (!v.seeking && last < b && t >= b) finish();
+    last = t;
+    // timeupdate kommt nur alle ~250 ms: kurz vor dem Ende genauer nachsehen
+    if (!v.paused && t < b && b - t < 0.3) setTimeout(check, (b - t) * 1000 / (v.playbackRate || 1));
+  };
+  v.addEventListener('timeupdate', check);
+  v.addEventListener('ended', finish);
+  // Nach dem Ende wieder am Anfang des Ausschnitts starten
+  v.addEventListener('play', () => {
+    const { a, b } = trimOf(m);
+    done = false;
+    if (v.currentTime >= Math.min(b, v.duration || Infinity) - 0.05) v.currentTime = a;
+  });
+  return v;
+}
+
+/** Bedienfeld in der Lightbox: Anfang/Ende auf die aktuelle Stelle setzen, fein einstellen, zurücksetzen. */
+function trimEditor(m, v, onSaved) {
+  const num = (key) => h('input', { type: 'number', min: 0, step: 0.1, class: 'lb-tnum', inputmode: 'decimal',
+    placeholder: key === 'trim_end' ? 'Schluss' : '0', onchange: (e) => save({ [key]: e.target.value === '' ? null : +e.target.value }) });
+  const inA = num('trim_start'), inB = num('trim_end');
+  const info = h('div', { class: 'lb-tinfo' });
+  const sync = () => {
+    const { a, b } = trimOf(m), d = v.duration;
+    inA.value = a || ''; inB.value = isFinite(b) ? b : '';
+    const end = isFinite(b) ? b : d;
+    info.textContent = !a && !isFinite(b) ? (isFinite(d) ? `Ganzes Video · ${fmtSec(d)}` : 'Ganzes Video')
+      : `Läuft ${fmtSec(a)} – ${isFinite(end) ? fmtSec(end) : 'Schluss'}` + (isFinite(d) ? ` von ${fmtSec(d)}` : '')
+        + (isFinite(end) ? ` · ${(end - a).toFixed(1).replace('.', ',')} Sek.` : '');
+  };
+  const save = async (body) => {
+    try {
+      const res = await act(() => api('media_update', { body: { id: m.id, ...body } }), 'Schnitt gespeichert');
+      m.trim_start = res.media.trim_start; m.trim_end = res.media.trim_end; onSaved();
+    } catch (e) { /* Meldung kam schon */ }
+    sync();
+  };
+  const here = () => Math.round(v.currentTime * 10) / 10;
+  v.addEventListener('loadedmetadata', sync);
+  sync();
+  return h('div', { class: 'lb-trim' },
+    h('div', { class: 'row' },
+      h('button', { class: 'btn small', type: 'button', title: 'Video beginnt an der aktuellen Stelle', onclick: () => save({ trim_start: here() }) }, '⟦ Anfang hier'),
+      h('button', { class: 'btn small', type: 'button', title: 'Video endet an der aktuellen Stelle', onclick: () => save({ trim_end: here() }) }, 'Ende hier ⟧'),
+      h('button', { class: 'btn small', type: 'button', onclick: () => { v.currentTime = trimOf(m).a; v.play().catch(() => {}); } }, '▶ Ausschnitt'),
+      h('button', { class: 'btn small', type: 'button', onclick: () => save({ trim_start: null, trim_end: null }) }, 'Zurücksetzen')),
+    h('div', { class: 'row' }, h('label', {}, 'Anfang ', inA, ' s'), h('label', {}, 'Ende ', inB, ' s')),
+    info);
 }
 
 // Manche Hoster liefern frisch hochgeladene Dateien erst nach einigen Sekunden aus – dann erneut versuchen.
@@ -527,8 +603,9 @@ function retryMedia(e) {
   const n = (+el.dataset.retry || 0) + 1;
   if (n > 8) return;
   el.dataset.retry = n;
-  const base = el.getAttribute('src').replace(/[?#].*$/, '');
-  setTimeout(() => { el.src = `${base}?r=${n}${el.tagName === 'VIDEO' ? '#t=0.5' : ''}`; }, 2000 * n);
+  const src = el.getAttribute('src'), base = src.replace(/[?#].*$/, '');
+  const frag = (src.match(/#.*$/) || [el.tagName === 'VIDEO' ? '#t=0.5' : ''])[0]; // Vorschaubild-Stelle beibehalten
+  setTimeout(() => { el.src = `${base}?r=${n}${frag}`; }, 2000 * n);
 }
 
 function lightbox(r, m, onChange) {
@@ -561,7 +638,9 @@ function lightbox(r, m, onChange) {
       m.caption = e.target.value; changed = true;
     } }) : null;
   // Drehen: sofort als Vorschau, gespeichert wird nach kurzer Pause (mehrere Klicks = eine Drehung)
-  const mediaEl = m.kind === 'video' ? h('video', { src: m.url, controls: true, autoplay: true, playsinline: true, onerror: retryMedia }) : h('img', { src: m.url, alt: '', onerror: retryMedia });
+  const mediaEl = m.kind === 'video' ? applyTrim(h('video', { src: m.url, controls: true, autoplay: true, playsinline: true, onerror: retryMedia }), m)
+    : h('img', { src: m.url, alt: '', onerror: retryMedia });
+  const trimBox = m.kind === 'video' && isAnleger() ? trimEditor(m, mediaEl, () => { changed = true; }) : null;
   const canRotate = isAnleger() && (m.kind === 'image' ? m.mime !== 'image/gif' : /mp4|quicktime|m4v|3gpp/.test(m.mime || ''));
   let turn = 0, rotTimer = null, rotating = null;
   const info = h('div', { class: 'muted small', style: { color: '#bbb', marginTop: '6px' } });
@@ -592,8 +671,9 @@ function lightbox(r, m, onChange) {
   };
   const rotate = (d) => { turn += d; preview(); clearTimeout(rotTimer); rotTimer = setTimeout(saveRotation, 900); };
   const close = async () => { await saveRotation(); box.remove(); if (changed && onChange) onChange(); };
-  const box = h('div', { class: 'lightbox', onclick: (e) => { if (e.target === box) close(); } },
+  const box = h('div', { class: 'lightbox' + (trimBox ? ' trimming' : ''), onclick: (e) => { if (e.target === box) close(); } },
     mediaEl,
+    trimBox,
     capInput || (m.caption ? h('div', { class: 'lb-cap' }, m.caption) : null),
     isAnleger() && sibs.length > 1 && h('div', { class: 'row' },
       h('button', { class: 'btn small', disabled: idx === 0, onclick: () => move(-1) }, '← früher'),
@@ -641,10 +721,10 @@ function slideshow(r, list, { onChange } = {}) {
     const m = list[i];
     let media;
     if (m.kind === 'video') {
-      media = h('video', { src: m.url, playsinline: true, preload: 'auto', onerror: retryMedia,
-        onended: () => { if (playing && many && el.isConnected) show(i + 1); else media.play(); } });
+      media = h('video', { src: m.url, playsinline: true, preload: 'auto', onerror: retryMedia });
       media.muted = true;
-      if (!many) media.loop = true;
+      // Nur den gemerkten Ausschnitt; danach weiter zum nächsten Bild oder von vorn
+      applyTrim(media, m, { onEnd: () => { if (playing && many && el.isConnected) show(i + 1); else { media.currentTime = trimOf(m).a; media.play().catch(() => {}); } } });
     } else {
       media = h('img', { src: m.url, alt: m.caption || '', onerror: retryMedia });
     }

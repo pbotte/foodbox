@@ -250,6 +250,10 @@ try {
             if (array_key_exists('caption', $in)) {
                 q('UPDATE fb_media SET caption = ? WHERE id = ?', [str_or_null($in['caption'], 120), $m['id']]);
             }
+            if (array_key_exists('trim_start', $in) || array_key_exists('trim_end', $in)) {
+                [$a, $b] = media_trim($m, $in);
+                q('UPDATE fb_media SET trim_start = ?, trim_end = ? WHERE id = ?', [$a, $b, $m['id']]);
+            }
             if (array_key_exists('slot', $in)) {
                 $slot = (string)$in['slot'];
                 if (!valid_slot($slot)) fail('Ungültiger Platz.');

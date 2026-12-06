@@ -42,6 +42,7 @@ python3 cli/foodbox.py <befehl> …
 | Medien eines Rezepts | `media REZEPT_ID` |
 | Foto/Video hochladen | `upload REZEPT_ID datei.jpg --step N [--caption "…"]` oder `--slot cover\|zutaten\|extra\|szene:uhr` |
 | Bildkommentar | `media-caption MEDIUM_ID "Text"` |
+| Video beschneiden | `media-trim MEDIUM_ID START [ENDE]` (Sekunden, ohne ENDE = bis Schluss) oder `media-trim MEDIUM_ID --reset`; die Datei bleibt ganz, App und Video-Export spielen nur den Ausschnitt |
 | Reihenfolge | `media-order ID ID ID` (IDs in gewünschter Folge, alle vom selben Schritt) |
 | Medium löschen | `media-delete ID` |
 | Sonstige API-Aktion | `call AKTION '{"json":…}'` oder `call recipe --param id=3` |

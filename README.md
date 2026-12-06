@@ -53,7 +53,7 @@ Schritte, Tipps und Variationen lassen sich **formatieren**: fett, kursiv, Aufz�
 
 ### 📷 Fotos, Videos und Shotliste
 
-Bei jedem Schritt im Kochmodus gibt es Knöpfe für Foto und Video. Die **Shotliste** zeigt, welche Bilder für die Rezeptkarte noch fehlen, und führt durch einen Reel-Ablauf. Mehrere Fotos/Videos pro Schritt lassen sich kommentieren, umsortieren, in 90°-Schritten drehen und als Diashow ansehen. Videos gehen in Häppchen hoch – auch bei kleiner PHP-Upload-Grenze und nach einem Funkloch.
+Bei jedem Schritt im Kochmodus gibt es Knöpfe für Foto und Video. Die **Shotliste** zeigt, welche Bilder für die Rezeptkarte noch fehlen, und führt durch einen Reel-Ablauf. Mehrere Fotos/Videos pro Schritt lassen sich kommentieren, umsortieren, in 90°-Schritten drehen und als Diashow ansehen. **Videos lassen sich am Anfang und Ende beschneiden** (in der Großansicht: „Anfang hier“ / „Ende hier“). Die Datei bleibt dabei ganz, App und Video-Export spielen nur den gewählten Ausschnitt. Videos gehen in Häppchen hoch – auch bei kleiner PHP-Upload-Grenze und nach einem Funkloch.
 
 <p align="center">
   <img src="docs/screenshots/shotliste.png" width="240" alt="Shotliste für Rezeptkarte und Reel">

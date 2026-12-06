@@ -225,6 +225,17 @@ function migrate(): void
         }
     }
     try {
+        q('SELECT trim_start, trim_end FROM fb_media WHERE 1 = 0');
+    } catch (PDOException $e) {
+        foreach (['trim_start DOUBLE NULL', 'trim_end DOUBLE NULL'] as $col) {
+            try {
+                db()->exec("ALTER TABLE fb_media ADD COLUMN $col");
+            } catch (PDOException $e2) {
+                // Spalte gibt es schon
+            }
+        }
+    }
+    try {
         q('SELECT timer FROM fb_steps WHERE 1 = 0');
     } catch (PDOException $e) {
         try {
@@ -254,7 +265,8 @@ function schema_statements(string $driver): array
         "fb_steps (id $pk, recipe_id INT NOT NULL, pos INT NOT NULL, text TEXT NOT NULL, minutes INT NULL, timer INT NOT NULL DEFAULT 0)",
         "fb_media (id $pk, recipe_id INT NOT NULL, step_id INT NULL, slot VARCHAR(40) NOT NULL, kind VARCHAR(10) NOT NULL,
             file VARCHAR(255) NOT NULL, mime VARCHAR(100) NOT NULL, size BIGINT NOT NULL, width INT NULL, height INT NULL,
-            created_by INT NULL, created_at DATETIME NOT NULL, pos INT NOT NULL DEFAULT 0, caption VARCHAR(120) NULL)",
+            created_by INT NULL, created_at DATETIME NOT NULL, pos INT NOT NULL DEFAULT 0, caption VARCHAR(120) NULL,
+            trim_start DOUBLE NULL, trim_end DOUBLE NULL)",
         "fb_comments (id $pk, recipe_id INT NOT NULL, step_id INT NULL, user_id INT NOT NULL, text TEXT NOT NULL,
             done INT NOT NULL DEFAULT 0, created_at DATETIME NOT NULL, author_name VARCHAR(100) NULL, ip_hash VARCHAR(64) NULL,
             approved INT NOT NULL DEFAULT 1)",

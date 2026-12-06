@@ -208,3 +208,25 @@ function mp4_rotate(string $path, int $deg): void
         fclose($f);
     }
 }
+
+/**
+ * Neue Schnittgrenzen eines Videos aus der Anfrage (Sekunden; null/"" = nicht beschnitten).
+ * Fehlt einer der Werte in der Anfrage, bleibt der bisherige. Die Datei selbst bleibt unverändert.
+ */
+function media_trim(array $m, array $in): array
+{
+    if ($m['kind'] !== 'video') fail('Nur Videos lassen sich beschneiden.');
+    $val = function (string $key) use ($m, $in): ?float {
+        $v = array_key_exists($key, $in) ? $in[$key] : $m[$key];
+        if ($v === null || $v === '') return null;
+        if (!is_numeric(str_replace(',', '.', (string)$v))) fail('Ungültige Zeitangabe.');
+        $f = round((float)str_replace(',', '.', (string)$v), 2);
+        if ($f < 0 || $f > 36000) fail('Ungültige Zeitangabe.');
+        return $f;
+    };
+    $a = $val('trim_start');
+    $b = $val('trim_end');
+    if ($a !== null && $a <= 0) $a = null;
+    if ($b !== null && $b < ($a ?? 0) + 0.5) fail('Das Ende muss mindestens 0,5 Sekunden nach dem Anfang liegen.');
+    return [$a, $b];
+}

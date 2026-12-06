@@ -299,12 +299,26 @@ def cmd_media(a):
     nr = {s["id"]: n for n, s in enumerate(rec["steps"], 1)}
     for m in rec["media"]:
         where = f"Schritt {nr.get(m['step_id'])}" if m["slot"] == "step" else m["slot"]
-        print(f"#{m['id']:<5} {where:<12} {m['kind']:<6} pos {m['pos']}  {m.get('caption') or ''}  {base_url()}/{m['url']}")
+        print(f"#{m['id']:<5} {where:<12} {m['kind']:<6} pos {m['pos']}  {m.get('caption') or ''}  {base_url()}/{m['url']}"
+              + (f"  [Schnitt {m.get('trim_start') or 0}–{m['trim_end'] if m.get('trim_end') is not None else 'Schluss'} s]"
+                 if m.get("trim_start") or m.get("trim_end") is not None else ""))
 
 
 def cmd_media_caption(a):
     request("media_update", body={"id": a.id, "caption": a.text})
     print("Kommentar zum Foto gespeichert.")
+
+
+def cmd_media_trim(a):
+    if not a.reset and a.start is None:
+        raise ApiError("Bitte START [ENDE] in Sekunden angeben oder --reset.")
+    body = {"id": a.id, "trim_start": None, "trim_end": None} if a.reset else {"id": a.id, "trim_start": a.start, "trim_end": a.end}
+    m = request("media_update", body=body)["media"]
+    if m.get("trim_start") is None and m.get("trim_end") is None:
+        print(f"Video #{a.id}: läuft wieder ganz.")
+    else:
+        print(f"Video #{a.id}: läuft von {m.get('trim_start') or 0} s bis "
+              + (f"{m['trim_end']} s." if m.get("trim_end") is not None else "zum Schluss."))
 
 
 def cmd_media_order(a):
@@ -350,6 +364,9 @@ def main():
     s.add_argument("--step", type=int); s.add_argument("--slot"); s.add_argument("--caption"); s.set_defaults(fn=cmd_upload)
     s = sub.add_parser("media", help="Fotos/Videos eines Rezepts"); s.add_argument("recipe", type=int); s.set_defaults(fn=cmd_media)
     s = sub.add_parser("media-caption"); s.add_argument("id", type=int); s.add_argument("text"); s.set_defaults(fn=cmd_media_caption)
+    s = sub.add_parser("media-trim", help="Video beschneiden (Sekunden; Datei bleibt ganz)"); s.add_argument("id", type=int)
+    s.add_argument("start", type=float, nargs="?"); s.add_argument("end", type=float, nargs="?")
+    s.add_argument("--reset", action="store_true", help="Schnitt entfernen"); s.set_defaults(fn=cmd_media_trim)
     s = sub.add_parser("media-order", help="Reihenfolge: IDs in gewünschter Folge"); s.add_argument("ids", type=int, nargs="+")
     s.set_defaults(fn=cmd_media_order)
     s = sub.add_parser("media-delete"); s.add_argument("id", type=int); s.set_defaults(fn=cmd_media_delete)
