@@ -504,8 +504,12 @@ function issues(r) {
   add(r.variations.length > 0, 'Mindestens eine Variation');
   add(!!coverOf(r), 'Foto vom fertigen Gericht');
   add(mediaOf(r, 'zutaten').some((m) => m.kind === 'image'), 'Foto aller Zutaten');
-  const noPic = r.steps.filter((s) => !mediaOf(r, 'step', s.id).some((m) => m.kind === 'image')).length;
-  add(r.steps.length && !noPic, noPic ? `${noPic} Schritt(e) ohne Foto` : 'Jeder Schritt hat ein Foto');
+  const stepNrs = (pred) => r.steps.map((s, i) => [i + 1, mediaOf(r, 'step', s.id)]).filter(([, l]) => pred(l)).map(([n]) => n);
+  const nrText = (nrs) => 'Schritt ' + (nrs.length > 1 ? nrs.slice(0, -1).join(', ') + ' und ' + nrs.at(-1) : nrs[0]);
+  const noMedia = stepNrs((l) => !l.length);
+  add(r.steps.length && !noMedia.length, noMedia.length ? `${nrText(noMedia)} ohne Foto/Video` : 'Jeder Schritt hat ein Foto oder Video');
+  const onlyVideo = stepNrs((l) => l.length && !l.some((m) => m.kind === 'image'));
+  if (onlyVideo.length) add(false, `${nrText(onlyVideo)} ${onlyVideo.length > 1 ? 'haben' : 'hat'} nur ein Video – auf der Karte bleibt das Bild leer`, 'tip');
   add(!!r.video_url, 'Link zum fertigen Video (für QR-Code)', 'tip');
   return out;
 }

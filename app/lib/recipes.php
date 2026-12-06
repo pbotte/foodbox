@@ -94,7 +94,9 @@ function list_recipes(): array
         foreach ($rm as $m) if ($m['slot'] === 'cover' && $m['kind'] === 'image') $cover = upload_url($m['file']);
         $done += $has('cover') ? 1 : 0;
         $done += $has('zutaten') ? 1 : 0;
-        foreach ($stepIds as $sid) $done += $has('step', $sid) ? 1 : 0;
+        // Schritte: Foto oder Video zählt (in der Checkliste gibt es dazu einen Tipp, wenn nur ein Video da ist)
+        $hasStep = fn($sid) => (bool)array_filter($rm, fn($m) => $m['slot'] === 'step' && (int)$m['step_id'] === $sid);
+        foreach ($stepIds as $sid) $done += $hasStep($sid) ? 1 : 0;
         $item = recipe_row_out($r);
         $item['cover_url'] = $cover;
         $item['photos_done'] = $done;

@@ -499,6 +499,16 @@ class UploadTest(Base):
         v.login(u["email"], pw)
         self.assertEqual(v.post("media_rotate", {"id": m["id"], "deg": 90}).status, 403)
 
+    def test_step_video_counts_as_done(self):
+        rec = self.new_recipe()
+        mp4 = tiny_mp4()
+        r = self.admin.post_form("upload", {"upload_id": os.urandom(16).hex(), "offset": 0, "total": len(mp4),
+                                            "recipe_id": rec["id"], "slot": "step", "step_id": rec["steps"][0]["id"],
+                                            "width": 320, "height": 240}, {"chunk": ("x.mp4", mp4)})
+        self.assertEqual(r.status, 200, r.text)
+        item = next(x for x in self.admin.get("recipes").json["recipes"] if x["id"] == rec["id"])
+        self.assertEqual((item["photos_done"], item["videos"]), (1, 1))
+
     def test_rotate_video_swaps_size(self):
         rec = self.new_recipe()
         mp4 = tiny_mp4()
