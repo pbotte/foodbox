@@ -295,6 +295,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--gruen); out
 .sbadge { font-size: .75rem; padding: 1px 8px; border-radius: 99px; background: #eee8db; color: var(--grau); }
 .sbadge.ok { background: var(--gruen-hell); color: var(--gruen-dunkel); font-weight: 600; }
 .shot h3 { margin: 0 0 2px; font-family: inherit; font-weight: 600; font-size: 1rem; }
+.collage-opt { display: flex; gap: 8px; align-items: center; margin-top: 6px; font-size: .9rem; }
+.collage-opt input { width: 20px; height: 20px; margin: 0; accent-color: var(--gruen); }
 .fmt { font-size: .72rem; border: 1px solid var(--grau); color: var(--grau); padding: 0 5px; border-radius: 4px; margin-left: 6px; vertical-align: 2px; }
 .storyboard { counter-reset: sz; }
 
@@ -346,7 +348,7 @@ td input, td select { margin: 0; padding: 6px 8px; }
 @keyframes einblenden { from { background: rgba(30,25,15,0); } }
 
 /* Lightbox & Toast */
-.lightbox { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
+.lightbox { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.92); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 16px; overflow-y: auto; }
 .lightbox > * { max-width: 100%; flex-shrink: 0; }
 /* Zu hoch für den Bildschirm: oben anfangen und scrollen statt oben abschneiden */
 .lightbox > :first-child { margin-top: auto; }
