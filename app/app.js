@@ -509,7 +509,7 @@ function issues(r) {
   const noMedia = stepNrs((l) => !l.length);
   add(r.steps.length && !noMedia.length, noMedia.length ? `${nrText(noMedia)} ohne Foto/Video` : 'Jeder Schritt hat ein Foto oder Video');
   const onlyVideo = stepNrs((l) => l.length && !l.some((m) => m.kind === 'image'));
-  if (onlyVideo.length) add(false, `${nrText(onlyVideo)} ${onlyVideo.length > 1 ? 'haben' : 'hat'} nur ein Video – auf der Karte bleibt das Bild leer`, 'tip');
+  if (onlyVideo.length) add(false, `${nrText(onlyVideo)} ${onlyVideo.length > 1 ? 'haben' : 'hat'} nur ein Video – auf der Karte bleibt das Bild leer. Tipp: Video öffnen, an die passende Stelle spulen, „📷 Standbild als Foto“`, 'tip');
   add(!!r.video_url, 'Link zum fertigen Video (für QR-Code)', 'tip');
   return out;
 }
@@ -608,6 +608,27 @@ function retryMedia(e) {
   setTimeout(() => { el.src = `${base}?r=${n}${frag}`; }, 2000 * n);
 }
 
+/** Aktuelles Bild eines Videos als JPEG-Datei (längere Seite max. 2400 px). Wartet, bis das Bild wirklich da ist. */
+async function videoFrame(v, at = null) {
+  const once = (ev) => new Promise((ok, fail) => {
+    const t = setTimeout(() => fail(new Error('Video lädt nicht – bitte kurz warten und erneut versuchen.')), 8000);
+    v.addEventListener(ev, () => { clearTimeout(t); ok(); }, { once: true });
+  });
+  if (v.readyState < 1) await once('loadedmetadata');
+  if (at != null && Math.abs(v.currentTime - at) > 0.05) { const s = once('seeked'); v.currentTime = at; await s; }
+  if (v.readyState < 2) await once('loadeddata');
+  if (v.seeking) await once('seeked');
+  const w = v.videoWidth, hgt = v.videoHeight;
+  if (!w || !hgt) throw new Error('Aus diesem Video lässt sich kein Bild holen.');
+  const s = Math.min(1, 2400 / Math.max(w, hgt));
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * s); c.height = Math.round(hgt * s);
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.88));
+  if (!blob) throw new Error('Standbild konnte nicht erzeugt werden.');
+  return new File([blob], `standbild-${Math.round(v.currentTime * 10) / 10}s.jpg`, { type: 'image/jpeg' });
+}
+
 function lightbox(r, m, onChange) {
   let changed = false;
   const sibs = mediaOf(r, m.slot, m.slot === 'step' ? m.step_id : null);
@@ -671,6 +692,18 @@ function lightbox(r, m, onChange) {
   };
   const rotate = (d) => { turn += d; preview(); clearTimeout(rotTimer); rotTimer = setTimeout(saveRotation, 900); };
   const close = async () => { await saveRotation(); box.remove(); if (changed && onChange) onChange(); };
+  // Standbild: das gerade gezeigte Bild des Videos als Foto im selben Platz speichern (z. B. für die Rezeptkarte)
+  const grabFrame = async () => {
+    mediaEl.pause();
+    const at = mediaEl.currentTime;
+    try {
+      if (rotating || ((turn % 360) + 360) % 360) { await saveRotation(); } // erst gedrehtes Video speichern, dann Bild holen
+      const file = await videoFrame(mediaEl, at);
+      queueUpload([file], { recipe_id: r.id, slot: m.slot, step_id: m.step_id }, () => onChange && onChange());
+      toast('Standbild wird als Foto gespeichert …');
+      close();
+    } catch (e) { toast(e.message, true); }
+  };
   const box = h('div', { class: 'lightbox' + (trimBox ? ' trimming' : ''), onclick: (e) => { if (e.target === box) close(); } },
     mediaEl,
     trimBox,
@@ -683,6 +716,7 @@ function lightbox(r, m, onChange) {
       isAnleger() && h('label', { style: { color: '#fff' } }, 'Platz: ', sel),
       canRotate && h('button', { class: 'btn small', title: 'Nach links drehen', 'aria-label': 'Nach links drehen', onclick: () => rotate(-90) }, '↺'),
       canRotate && h('button', { class: 'btn small', title: 'Nach rechts drehen', 'aria-label': 'Nach rechts drehen', onclick: () => rotate(90) }, '↻'),
+      isAnleger() && m.kind === 'video' && h('button', { class: 'btn small', title: 'Das gerade gezeigte Bild als Foto speichern – z. B. für die Rezeptkarte', onclick: grabFrame }, '📷 Standbild als Foto'),
       S.me && h('a', { class: 'btn small', href: m.url, download: '' }, 'Laden'),
       isAnleger() && h('button', { class: 'btn small danger', onclick: async () => {
         if (!confirm('Dieses ' + (m.kind === 'video' ? 'Video' : 'Foto') + ' löschen?')) return;
