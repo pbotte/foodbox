@@ -245,6 +245,34 @@ function migrate(): void
         }
     }
     try {
+        q('SELECT pack FROM fb_products WHERE 1 = 0');
+    } catch (PDOException $e) {
+        try {
+            db()->exec('ALTER TABLE fb_products ADD COLUMN pack VARCHAR(50) NULL');
+        } catch (PDOException $e2) {
+            // Spalte gibt es schon
+        }
+    }
+    try {
+        q('SELECT pantry, pack, share FROM fb_ingredients WHERE 1 = 0');
+    } catch (PDOException $e) {
+        // Vorrat (pantry): steht mit Menge in der Zutatenliste, ist aber nicht in der Tüte.
+        // Packung (pack) und verbrauchter Anteil in Prozent (share): für große Packungen, aus denen das Rezept wenig braucht.
+        foreach (['pantry INT NOT NULL DEFAULT 0', 'pack VARCHAR(50) NULL', 'share INT NULL'] as $col) {
+            try {
+                db()->exec("ALTER TABLE fb_ingredients ADD COLUMN $col");
+            } catch (PDOException $e2) {
+                // Spalte gibt es schon
+            }
+        }
+        // Bisheriges Freitextfeld „Aus dem Vorrat“ einmalig in Vorrats-Zutaten umwandeln
+        if (function_exists('pantry_text_to_ingredients')) {
+            foreach (q("SELECT id, pantry FROM fb_recipes WHERE pantry IS NOT NULL AND pantry <> ''")->fetchAll() as $r) {
+                pantry_text_to_ingredients((int)$r['id'], (string)$r['pantry']);
+            }
+        }
+    }
+    try {
         q('SELECT timer FROM fb_steps WHERE 1 = 0');
     } catch (PDOException $e) {
         try {
@@ -262,7 +290,7 @@ function schema_statements(string $driver): array
     $tables = [
         "fb_users (id $pk, name VARCHAR(100) NOT NULL, email VARCHAR(190) NOT NULL UNIQUE,
             pass_hash VARCHAR(255) NOT NULL, role VARCHAR(20) NOT NULL, created_at DATETIME NOT NULL)",
-        "fb_products (id $pk, name VARCHAR(200) NOT NULL, price DECIMAL(8,2) NULL, category VARCHAR(50) NULL)",
+        "fb_products (id $pk, name VARCHAR(200) NOT NULL, price DECIMAL(8,2) NULL, category VARCHAR(50) NULL, pack VARCHAR(50) NULL)",
         "fb_recipes (id $pk, nr INT NULL, title VARCHAR(200) NOT NULL, subtitle VARCHAR(300) NULL,
             portions INT NOT NULL DEFAULT 4, duration VARCHAR(50) NULL, style VARCHAR(50) NULL, kcal VARCHAR(30) NULL,
             prep_time VARCHAR(50) NULL, cook_time VARCHAR(50) NULL, cook_label VARCHAR(50) NULL, equipment VARCHAR(300) NULL,
@@ -270,7 +298,8 @@ function schema_statements(string $driver): array
             video_url VARCHAR(500) NULL, accent VARCHAR(20) NULL, status VARCHAR(20) NOT NULL DEFAULT 'entwurf',
             zutaten_collage INT NOT NULL DEFAULT 0, created_by INT NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL)",
         "fb_ingredients (id $pk, recipe_id INT NOT NULL, pos INT NOT NULL, amount VARCHAR(50) NULL,
-            name VARCHAR(200) NOT NULL, price DECIMAL(8,2) NULL, price_text VARCHAR(50) NULL, optional INT NOT NULL DEFAULT 0)",
+            name VARCHAR(200) NOT NULL, price DECIMAL(8,2) NULL, price_text VARCHAR(50) NULL, optional INT NOT NULL DEFAULT 0,
+            pantry INT NOT NULL DEFAULT 0, pack VARCHAR(50) NULL, share INT NULL)",
         "fb_steps (id $pk, recipe_id INT NOT NULL, pos INT NOT NULL, text TEXT NOT NULL, minutes INT NULL, timer INT NOT NULL DEFAULT 0)",
         "fb_media (id $pk, recipe_id INT NOT NULL, step_id INT NULL, slot VARCHAR(40) NOT NULL, kind VARCHAR(10) NOT NULL,
             file VARCHAR(255) NOT NULL, mime VARCHAR(100) NOT NULL, size BIGINT NOT NULL, width INT NULL, height INT NULL,

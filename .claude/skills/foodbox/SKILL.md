@@ -33,7 +33,7 @@ python3 cli/foodbox.py <befehl> …
 | Veröffentlichen / zurück | `publish ID` / `unpublish ID` |
 | Rezept löschen | `delete-recipe ID` |
 | Preisliste | `products [--search TEXT]` |
-| Preis setzen/anlegen | `product-set "Name" 2,49 [--category Gruppe] [--id N]` |
+| Preis setzen/anlegen | `product-set "Name" 2,49 [--category Gruppe] [--pack "Glas 350 g"] [--id N]` |
 | Artikel löschen | `product-delete ID` |
 | Kommentare zur Freigabe | `pending` |
 | Freigeben | `approve ID [ID …]` |
@@ -54,13 +54,15 @@ python3 cli/foodbox.py <befehl> …
   "id": 3, "nr": 1, "title": "Pinsa", "subtitle": "Ein Satz, der Lust macht",
   "portions": 4, "duration": "ca. 30 Min.", "style": "Mediterran", "kcal": "ca. 700",
   "prep_time": "15 Min.", "cook_time": "10–15 Min.", "cook_label": "Backen",
-  "equipment": "Ofen: 200 °C Umluft", "pantry": "Olivenöl, Salz",
+  "equipment": "Ofen: 200 °C Umluft",
   "target_groups": ["Homeoffice", "Familie (3–5)", "Kollegenessen"],
   "group_tips": {"Homeoffice": "…", "Familie (3–5)": "…", "Kollegenessen": "…"},
   "variations": [{"title": "Vegan", "text": "…"}],
   "video_url": null, "accent": "#6f9a3b", "status": "entwurf",
   "ingredients": [{"amount": "1 Pkg.", "name": "Pinsa-Mischung", "price": 4.49, "optional": false},
-                  {"amount": null, "name": "Oliven", "price": null, "price_text": "4,49–4,99 €", "optional": true}],
+                  {"amount": "1 EL", "name": "Pesto", "price": 2.49, "pack": "Glas 190 g", "share": 15},
+                  {"amount": null, "name": "Oliven", "price": null, "price_text": "4,49–4,99 €", "optional": true},
+                  {"amount": "2 EL", "name": "Olivenöl", "pantry": true}],
   "steps": [{"id": 11, "text": "Ofen vorheizen.", "minutes": 5, "timer": false},
             {"text": "Neuer Schritt ohne id", "minutes": 12, "timer": true}]
 }
@@ -71,6 +73,9 @@ python3 cli/foodbox.py <befehl> …
 - `timer: true` nur zusammen mit `minutes`. Die Karte hat Platz für 6 Schritte; Schritttexte kurz halten (≤ 160 Zeichen).
 - Schritt-Texte, `group_tips` und Variationen (`text`) dürfen einfach formatiert sein: Zeilenumbruch (`\n`), Leerzeile = neuer Absatz, Zeile mit `- ` = Aufzählung, `1. ` = Nummerierung, `**fett**`, `*kursiv*`. Sparsam einsetzen – die Karte hat wenig Platz.
 - Preise: Zahlen in Euro (`2.49`). Für Zutaten erst mit `products --search` den Ladenpreis nachsehen.
+- Drei Arten Zutaten: in der Tüte (Standard), `"optional": true` (nicht in der Tüte, zählt nicht zum Preis) und `"pantry": true` = **aus dem Vorrat**. Vorrat ist die Grundausstattung (Öl, Salz, Pfeffer, Zucker …, in der Preisliste Gruppe „Grundausstattung“): mit Menge eintragen, damit klar ist, wie viel man braucht, aber ohne Preis. Das alte Freitextfeld `pantry` am Rezept nicht mehr benutzen; wird es geschickt, macht der Server daraus Vorrats-Zutaten.
+- Große Packung, kleine Menge (z. B. 1 TL aus einem Glas Erdnussbutter): `amount` = was das Rezept braucht, `pack` = was man kauft (`"Glas 350 g"`), `price` = Preis der Packung, `share` = geschätzt verbrauchter Anteil in Prozent (1–99, weglassen = alles). „Tüte gesamt“ bleibt der Einkaufspreis, „pro Portion“ zählt nur den Verbrauch. Für solche Zutaten zeigt die App „Rest übrig? passt auch in: …“ mit anderen Rezepten, die dieselbe Zutat (gleicher Name) nutzen – also Zutatennamen rezeptübergreifend einheitlich schreiben.
+- `recipe ID` liefert zusätzlich `leftovers` (nur lesen, wird beim Speichern ignoriert).
 
 ## Abstimmen mit dem Nutzer (öffentlich sichtbar!)
 

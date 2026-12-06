@@ -5,9 +5,15 @@ const euro = (x) => x.toFixed(2).replace('.', ',') + ' €';
 const LANG_AB = 6;
 
 function seiten(r) {
-  const core = r.ingredients.filter((i) => !i.optional);
+  // In der Tüte = weder optional noch aus dem Vorrat
+  const core = r.ingredients.filter((i) => !i.optional && !i.pantry);
   const opt = r.ingredients.filter((i) => i.optional);
   const summe = core.reduce((s, i) => s + (i.price || 0), 0);
+  // Verbrauch: bei großen Packungen zählt pro Portion nur der genutzte Anteil
+  const verbraucht = core.reduce((s, i) => s + (i.price || 0) * (i.share ?? 100) / 100, 0);
+  const anteilig = core.some((i) => i.share != null);
+  const vorrat = r.ingredients.filter((i) => i.pantry).map((i) => [i.amount, i.name].filter(Boolean).map(esc).join(' ')).join(', ') || esc(r.pantry || '');
+  const reste = (r.leftovers || []).map((l) => `<b>${esc(l.name)}</b> passt auch in: ${l.recipes.map((x) => esc(x.nr ? `Rezept ${x.nr} ${x.title}` : x.title)).join(', ')}`);
   const fehlt = core.some((i) => i.price == null);
   const vs = fehlt ? 'ab' : 'ca.';
   const lang = core.length > LANG_AB ? ' lang' : '';
@@ -20,8 +26,9 @@ function seiten(r) {
   const zutatenFoto = collage
     ? `<div class="platzhalter zutatenfoto mit-bild collage n${collage.length}">${collage.map((m) => `<img src="${esc(m.url)}" alt="">`).join('')}</div>`
     : `<div class="platzhalter zutatenfoto${zutatenBild ? ' mit-bild' : ''}">${zutatenBild ? `<img src="${esc(zutatenBild.url)}" alt="">` : 'Foto aller Zutaten<br>(beim Testkochen<br>aufnehmen)'}</div>`;
-  const preis = (i) => i.price_text ? `<span class="menge">${esc(i.price_text)}</span>`
-    : i.price == null ? '<span class="menge fehlt">Preis fehlt</span>' : `<span class="menge">${euro(i.price)}</span>`;
+  const packung = (i) => i.pack ? esc(i.pack) + ' · ' : '';
+  const preis = (i) => i.price_text ? `<span class="menge">${packung(i)}${esc(i.price_text)}</span>`
+    : i.price == null ? `<span class="menge fehlt">${packung(i)}Preis fehlt</span>` : `<span class="menge">${packung(i)}${euro(i.price)}</span>`;
   const held = cover
     ? `<div class="held"><img class="foto" src="${esc(cover.url)}" alt="">`
     : `<div class="held ohne-foto" style="--akzent:${esc(r.accent || '#6f9a3b')}"><div class="foto-fehlt">Foto vom fertigen Gericht<br>(beim Testkochen aufnehmen)</div>`;
@@ -31,7 +38,7 @@ function seiten(r) {
     try { qr = QR.svg(r.video_url); qrText = '<b>Zum Video scannen</b>Schritt für Schritt mitkochen.'; } catch (e) { qrText = '<b>Link zu lang</b>' + esc(e.message); }
   }
   const tipps = Object.entries(r.group_tips || {});
-  const fussnote = '* Schätzwert ohne optionale Zutaten · Preise Stand ' + new Date().toLocaleDateString('de-DE', { month: '2-digit', year: 'numeric' })
+  const fussnote = '* Schätzwert ohne optionale Zutaten' + (anteilig ? ', pro Portion nur der verbrauchte Teil großer Packungen' : '') + ' · Preise Stand ' + new Date().toLocaleDateString('de-DE', { month: '2-digit', year: 'numeric' })
     + (fehlt ? ' · Summe ohne die rot markierten Zutaten' : '');
   const schritte = r.steps.slice(0, 6).map((s, i) => {
     const b = bild('step', s.id)[0];
@@ -59,7 +66,7 @@ function seiten(r) {
     <div class="fakten">
       <div class="fakt preis"><div class="wert">${vs} ${euro(summe)}</div><div class="label">Tüte gesamt</div></div>
       <div class="fakt"><div class="wert">${esc(r.portions)}</div><div class="label">Portionen</div></div>
-      <div class="fakt"><div class="wert">${vs} ${euro(summe / (r.portions || 4))}</div><div class="label">pro Portion</div></div>
+      <div class="fakt"><div class="wert">${vs} ${euro(verbraucht / (r.portions || 4))}</div><div class="label">pro Portion${anteilig ? '*' : ''}</div></div>
       <div class="fakt"><div class="wert">${esc(r.duration || '–')}</div><div class="label">Gesamtzeit</div></div>
       <div class="fakt"><div class="wert">${esc(r.style || '–')}</div><div class="label">Stil</div></div>
       <div class="fakt"><div class="wert">${esc(r.kcal || '–')}</div><div class="label">kcal / Portion*</div></div>
@@ -70,7 +77,8 @@ function seiten(r) {
         <div class="kicker">In der Tüte</div>
         <h2>Gute Zutaten</h2>
         <ul>${core.map((i) => `<li><span><b>${esc(i.amount)}</b> ${esc(i.name)}</span>${preis(i)}</li>`).join('')}</ul>
-        ${r.pantry ? `<div class="vorrat">Aus dem Vorrat: ${esc(r.pantry)}</div>` : ''}
+        ${vorrat ? `<div class="vorrat">Aus dem Vorrat: ${vorrat}</div>` : ''}
+        ${reste.length ? `<div class="vorrat reste">Rest übrig? ${reste.join(' · ')}</div>` : ''}
         ${opt.length ? `<div class="optional"><div class="kicker">Optional dazu</div><ul>${opt.map((i) => `<li><span>${esc(i.name)}</span>${preis(i)}</li>`).join('')}</ul></div>` : ''}
       </div>
       ${zutatenFoto}

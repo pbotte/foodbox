@@ -24,7 +24,7 @@ function import_seed(int $userId): void
 {
     $seed = json_decode((string)file_get_contents(__DIR__ . '/seed/seed.json'), true);
     foreach ($seed['products'] as $p) {
-        q('INSERT INTO fb_products (name, price, category) VALUES (?,?,?)', [$p['name'], $p['price'], $p['category']]);
+        q('INSERT INTO fb_products (name, price, category, pack) VALUES (?,?,?,?)', [$p['name'], $p['price'], $p['category'], $p['pack'] ?? null]);
     }
     foreach ($seed['recipes'] as $r) {
         $id = save_recipe($r, ['id' => $userId]);

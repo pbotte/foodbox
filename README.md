@@ -37,7 +37,7 @@ Wo man warten muss, gibt es einen **Timer** mit −1′/+30″/+1′/+5′, Paus
 
 ### ✍️ Rezept-Assistent mit Preisliste
 
-In 5 Schritten zum Rezept: Grunddaten → Zutaten → Zubereitung → Tipps → Prüfen. Zutaten werden aus der **Preisliste des Ladens** vorgeschlagen, Tütenpreis und Preis pro Portion rechnen live mit. Ungespeicherte Eingaben bleiben als Entwurf auf dem Gerät.
+In 5 Schritten zum Rezept: Grunddaten → Zutaten → Zubereitung → Tipps → Prüfen. Zutaten werden aus der **Preisliste des Ladens** vorgeschlagen, Tütenpreis und Preis pro Portion rechnen live mit. Jede Zutat ist **in der Tüte**, **optional** oder **aus dem Vorrat**: Grundausstattung wie Öl, Salz und Zucker (Gruppe „Grundausstattung“ in der Preisliste) steht mit Menge im Rezept, kostet aber nichts. Bei großen Packungen (1 TL aus einem Glas Erdnussbutter) gibt man Packung und verbrauchten Anteil an: Die Tüte zeigt den Einkaufspreis, pro Portion zählt nur der Verbrauch, und für den Rest schlägt die App andere Rezepte mit derselben Zutat vor. Ungespeicherte Eingaben bleiben als Entwurf auf dem Gerät.
 
 <p align="center">
   <img src="docs/screenshots/assistent.png" width="240" alt="Rezept-Assistent: Zutaten mit Preisen und Tütenpreis">

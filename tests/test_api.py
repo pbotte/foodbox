@@ -224,6 +224,64 @@ class RecipeTest(Base):
         self.assertTrue(item["price_missing"])
         self.assertEqual(item["bag_price"], 2.0)
 
+    def test_pantry_pack_share(self):
+        rec = self.new_recipe(portions=2, ingredients=[
+            {"amount": "200 g", "name": "Reis", "price": 1.2},
+            {"amount": "1 TL", "name": "Erdnussbutter", "price": 3, "pack": " Glas 350 g ", "share": "10 %"},
+            {"amount": "1 TL", "name": "Salz", "price": 0.5, "pantry": True, "optional": True},  # Vorrat gewinnt, Preis zählt nicht
+            {"amount": "1 EL", "name": "Öl", "kind": "vorrat"},
+            {"name": "Koriander", "price": 0.99, "optional": True},
+            {"name": "Ganz", "price": 1, "share": "100"}, {"name": "Null", "price": 1, "share": 0}, {"name": "Text", "price": 1, "share": "viel"},
+        ])
+        ing = {i["name"]: i for i in rec["ingredients"]}
+        self.assertEqual((ing["Erdnussbutter"]["pack"], ing["Erdnussbutter"]["share"]), ("Glas 350 g", 10))
+        self.assertEqual((ing["Salz"]["pantry"], ing["Salz"]["optional"]), (True, False))
+        self.assertTrue(ing["Öl"]["pantry"])
+        self.assertEqual((ing["Koriander"]["optional"], ing["Koriander"]["pantry"]), (True, False))
+        self.assertEqual([ing[n]["share"] for n in ("Ganz", "Null", "Text")], [None, None, None])
+        item = next(r for r in self.admin.get("recipes").json["recipes"] if r["id"] == rec["id"])
+        self.assertEqual(item["bag_price"], 7.2)  # Einkauf: ganze Packungen, ohne Vorrat und Optionales
+        self.assertEqual(item["use_price"], 4.5)  # Verbrauch: nur 10 % der Erdnussbutter
+        self.assertEqual(item["price_portion"], 2.25)
+        self.assertFalse(item["price_missing"])  # Vorrat ohne Preis fehlt nicht
+
+    def test_legacy_pantry_text_becomes_ingredients(self):
+        rec = self.new_recipe(pantry="Olivenöl, Salz und Pfeffer", ingredients=[{"name": "Salz", "price": 0.5}])
+        self.assertIsNone(rec["pantry"])
+        self.assertEqual([(i["name"], i["pantry"]) for i in rec["ingredients"]],
+                         [("Salz", False), ("Olivenöl", True), ("Pfeffer", True)])
+        # Lesen, ändern, zurückschreiben: der Vorrat bleibt, ohne doppelt zu werden
+        again = self.admin.post("recipe_save", {"recipe": rec}).json["recipe"]
+        self.assertEqual([i["name"] for i in again["ingredients"]], ["Salz", "Olivenöl", "Pfeffer"])
+
+    def test_leftovers(self):
+        name = "Test-Erdnussbutter " + os.urandom(3).hex()
+        a = self.new_recipe(ingredients=[{"amount": "1 TL", "name": name, "price": 3, "pack": "Glas", "share": 10}])
+        b = self.new_recipe(title="Satay", ingredients=[{"name": name.upper(), "price": 3}])
+        c = self.new_recipe(title="Entwurf", ingredients=[{"name": name, "price": 3}])
+        d = self.new_recipe(title="Ganzes Glas", ingredients=[{"name": name, "price": 3}])  # ohne Anteil: selbst keine Tipps
+        self.admin.post("recipe_publish", {"id": a["id"], "publish": True})
+        self.admin.post("recipe_publish", {"id": b["id"], "publish": True})
+        lo = self.admin.get("recipe", id=a["id"]).json["recipe"]["leftovers"]
+        self.assertEqual(lo[0]["name"], name)
+        self.assertEqual({x["id"] for x in lo[0]["recipes"]}, {b["id"], c["id"], d["id"]})
+        guest = SRV.client().get("recipe", id=a["id"]).json["recipe"]["leftovers"]
+        self.assertEqual([x["id"] for x in guest[0]["recipes"]], [b["id"]])  # Entwürfe nur für Angemeldete
+        self.assertEqual(self.admin.get("recipe", id=d["id"]).json["recipe"]["leftovers"], [])
+
+    def test_migration_converts_pantry_text(self):
+        import sqlite3
+        rec = self.new_recipe(ingredients=[{"name": "Reis", "price": 1}])
+        db = sqlite3.connect(SRV.app_dir / "data" / "foodbox.sqlite")
+        for col in ("share", "pack", "pantry"):
+            db.execute(f"ALTER TABLE fb_ingredients DROP COLUMN {col}")
+        db.execute("UPDATE fb_recipes SET pantry = 'Öl, Salz' WHERE id = ?", (rec["id"],))
+        db.commit()
+        db.close()
+        r = self.admin.get("recipe", id=rec["id"]).json["recipe"]
+        self.assertIsNone(r["pantry"])
+        self.assertEqual([(i["name"], i["pantry"]) for i in r["ingredients"]], [("Reis", False), ("Öl", True), ("Salz", True)])
+
     def test_steps_keep_ids_and_detach_media_comments(self):
         rec = self.new_recipe()
         s1, s2 = rec["steps"]
@@ -311,6 +369,16 @@ class ProductTest(Base):
         self.assertEqual(self.admin.post("product_save", {"name": ""}).status, 400)
         self.admin.post("product_delete", {"id": pid})
         self.assertNotIn(pid, [p["id"] for p in self.admin.get("products").json["products"]])
+
+    def test_product_pack_and_basics(self):
+        name = "Testsalz " + os.urandom(3).hex()
+        pid = self.admin.post("product_save", {"name": name, "category": "Grundausstattung", "pack": "Packung 500 g"}).json["id"]
+        p = next(p for p in self.admin.get("products").json["products"] if p["id"] == pid)
+        self.assertEqual(p["pack"], "Packung 500 g")
+        self.assertIn(name, SRV.client().get("recipes").json["basics"])  # auch für Gäste sichtbar
+        self.admin.post("product_save", {"id": pid, "name": name, "category": "Würzen"})
+        self.assertNotIn(name, SRV.client().get("recipes").json["basics"])
+        self.admin.post("product_delete", {"id": pid})
 
     def test_guest_cannot_see_products(self):
         self.assertEqual(SRV.client().get("products").status, 401)

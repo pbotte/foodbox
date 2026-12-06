@@ -23,6 +23,105 @@ function str_or_null($v, int $max = 500): ?string
     return $v === '' ? null : mb_substr($v, 0, $max);
 }
 
+/** Art einer Zutat aus den Eingabedaten: „kind“ (tuete/optional/vorrat) oder die Schalter optional/pantry. */
+function ingredient_kind(array $ing): string
+{
+    $k = $ing['kind'] ?? null;
+    if (in_array($k, ['tuete', 'optional', 'vorrat'], true)) return $k;
+    if (!empty($ing['pantry'])) return 'vorrat';
+    return empty($ing['optional']) ? 'tuete' : 'optional';
+}
+
+/** Verbrauchter Anteil der Packung in Prozent (1–99); null = ganze Packung. */
+function share_or_null($v): ?int
+{
+    if ($v === null || $v === '') return null;
+    $v = str_replace(',', '.', trim((string)$v, " %\t"));
+    if (!is_numeric($v)) return null;
+    $n = (int)round((float)$v);
+    return $n >= 1 && $n < 100 ? $n : null;
+}
+
+function ingredient_out(array $i): array
+{
+    return [
+        'id' => (int)$i['id'], 'amount' => $i['amount'], 'name' => $i['name'],
+        'price' => $i['price'] === null ? null : (float)$i['price'], 'price_text' => $i['price_text'],
+        'optional' => (bool)$i['optional'] && empty($i['pantry']), 'pantry' => !empty($i['pantry']),
+        'pack' => $i['pack'] ?? null, 'share' => int_or_null($i['share'] ?? null),
+    ];
+}
+
+/** Zutaten in der Tüte: weder optional noch aus dem Vorrat. */
+function is_bag_ingredient(array $i): bool
+{
+    return !(int)$i['optional'] && empty($i['pantry']);
+}
+
+/** Preise einer Zutatenliste: Einkauf (ganze Packungen) und Verbrauch (nur der genutzte Anteil). */
+function bag_prices(array $ings, int $portions): array
+{
+    $core = array_values(array_filter($ings, 'is_bag_ingredient'));
+    $buy = array_sum(array_map(fn($i) => (float)$i['price'], $core));
+    $use = array_sum(array_map(fn($i) => (float)$i['price'] * (($i['share'] ?? null) === null ? 100 : (int)$i['share']) / 100, $core));
+    return [
+        'bag_price' => $core ? round($buy, 2) : null,
+        'use_price' => $core ? round($use, 2) : null,
+        'price_portion' => $core ? round($use / max(1, $portions), 2) : null,
+        'price_missing' => (bool)array_filter($core, fn($i) => $i['price'] === null),
+    ];
+}
+
+/** „Olivenöl, Salz und Pfeffer“ → ['Olivenöl', 'Salz', 'Pfeffer'] */
+function pantry_split(string $text): array
+{
+    $parts = preg_split('/\s*(?:[,;\/\n&+]|\bund\b)\s*/u', $text) ?: [];
+    return array_values(array_filter(array_map(fn($p) => mb_substr(trim($p, " .\t"), 0, 200), $parts), fn($p) => $p !== ''));
+}
+
+/** Freitext „Aus dem Vorrat“ als Vorrats-Zutaten ans Rezept hängen (ohne doppelte Namen) und das Feld leeren. */
+function pantry_text_to_ingredients(int $recipeId, string $text): void
+{
+    $have = array_map(fn($n) => mb_strtolower(trim($n)), array_column(q('SELECT name FROM fb_ingredients WHERE recipe_id = ?', [$recipeId])->fetchAll(), 'name'));
+    $pos = (int)q('SELECT COALESCE(MAX(pos), -1) + 1 FROM fb_ingredients WHERE recipe_id = ?', [$recipeId])->fetchColumn();
+    foreach (pantry_split($text) as $name) {
+        if (in_array(mb_strtolower($name), $have, true)) continue;
+        $have[] = mb_strtolower($name);
+        q('INSERT INTO fb_ingredients (recipe_id, pos, amount, name, price, price_text, optional, pantry) VALUES (?,?,?,?,?,?,?,?)',
+            [$recipeId, $pos++, null, $name, null, null, 0, 1]);
+    }
+    q('UPDATE fb_recipes SET pantry = NULL WHERE id = ?', [$recipeId]);
+}
+
+/** Namen der Grundausstattung: Artikel der Preisliste in der Gruppe „Grundausstattung“. */
+function basics(): array
+{
+    $names = array_column(q("SELECT name FROM fb_products WHERE LOWER(category) = 'grundausstattung'")->fetchAll(), 'name');
+    // Umlaute wie ihre Grundbuchstaben sortieren („Öl“ bei O, nicht hinter Z)
+    $key = fn($n) => strtr(mb_strtolower($n), ['ä' => 'a', 'ö' => 'o', 'ü' => 'u', 'ß' => 'ss']);
+    usort($names, fn($a, $b) => strcmp($key($a), $key($b)));
+    return $names;
+}
+
+/**
+ * Resteverwertung: Für Zutaten, von denen nur ein Teil der Packung verbraucht wird,
+ * andere Rezepte mit derselben Zutat vorschlagen.
+ */
+function leftover_tips(array $r, bool $drafts): array
+{
+    $out = [];
+    foreach ($r['ingredients'] as $i) {
+        if ($i['share'] === null || $i['optional'] || $i['pantry']) continue;
+        $rows = q('SELECT DISTINCT r.id, r.nr, r.title, r.status FROM fb_ingredients i JOIN fb_recipes r ON r.id = i.recipe_id
+                   WHERE LOWER(i.name) = ? AND r.id <> ? ORDER BY r.title', [mb_strtolower(trim($i['name'])), $r['id']])->fetchAll();
+        $rows = array_values(array_filter($rows, fn($x) => $drafts || $x['status'] === 'fertig'));
+        if ($rows) $out[] = ['name' => $i['name'], 'recipes' => array_map(fn($x) => [
+            'id' => (int)$x['id'], 'nr' => int_or_null($x['nr']), 'title' => $x['title'],
+        ], $rows)];
+    }
+    return $out;
+}
+
 function media_out(array $m): array
 {
     return [
@@ -56,11 +155,8 @@ function load_recipe(int $id): ?array
     $r = q('SELECT * FROM fb_recipes WHERE id = ?', [$id])->fetch();
     if (!$r) return null;
     $out = recipe_row_out($r);
-    $out['ingredients'] = array_map(fn($i) => [
-        'id' => (int)$i['id'], 'amount' => $i['amount'], 'name' => $i['name'],
-        'price' => $i['price'] === null ? null : (float)$i['price'], 'price_text' => $i['price_text'],
-        'optional' => (bool)$i['optional'],
-    ], q('SELECT * FROM fb_ingredients WHERE recipe_id = ? ORDER BY pos, id', [$id])->fetchAll());
+    $out['ingredients'] = array_map('ingredient_out',
+        q('SELECT * FROM fb_ingredients WHERE recipe_id = ? ORDER BY pos, id', [$id])->fetchAll());
     $out['steps'] = array_map(fn($s) => [
         'id' => (int)$s['id'], 'text' => $s['text'], 'minutes' => int_or_null($s['minutes']), 'timer' => !empty($s['timer']),
     ], q('SELECT * FROM fb_steps WHERE recipe_id = ? ORDER BY pos, id', [$id])->fetchAll());
@@ -81,7 +177,7 @@ function list_recipes(): array
     $rows = q('SELECT * FROM fb_recipes ORDER BY CASE WHEN nr IS NULL THEN 1 ELSE 0 END, nr, id')->fetchAll();
     $media = q('SELECT * FROM fb_media ORDER BY id')->fetchAll();
     $steps = q('SELECT id, recipe_id, minutes FROM fb_steps')->fetchAll();
-    $ings = q('SELECT recipe_id, name, price, optional FROM fb_ingredients ORDER BY pos')->fetchAll();
+    $ings = q('SELECT recipe_id, name, price, optional, pantry, share FROM fb_ingredients ORDER BY pos')->fetchAll();
     $open = q('SELECT recipe_id, COUNT(*) AS n FROM fb_comments WHERE done = 0 AND approved = 1 GROUP BY recipe_id')->fetchAll();
     $openBy = array_column($open, 'n', 'recipe_id');
     $pend = q('SELECT recipe_id, COUNT(*) AS n FROM fb_comments WHERE approved = 0 GROUP BY recipe_id')->fetchAll();
@@ -113,11 +209,8 @@ function list_recipes(): array
         if (!$mins && preg_match_all('/\d+/', (string)$r['duration'], $m)) $mins = (int)max($m[0]);
         $item['total_minutes'] = $mins ?: null;
         $ri = array_values(array_filter($ings, fn($i) => (int)$i['recipe_id'] === $id));
-        $core = array_filter($ri, fn($i) => !(int)$i['optional']);
-        $sum = array_sum(array_map(fn($i) => (float)$i['price'], $core));
-        $item['bag_price'] = $core ? round($sum, 2) : null;
-        $item['price_portion'] = $core ? round($sum / max(1, (int)$r['portions']), 2) : null;
-        $item['price_missing'] = (bool)array_filter($core, fn($i) => $i['price'] === null);
+        // Tüte = Einkauf (ganze Packungen); pro Portion = Verbrauch (nur der genutzte Anteil)
+        $item = array_merge($item, bag_prices($ri, (int)$r['portions']));
         $item['ingredient_names'] = array_values(array_map(fn($i) => $i['name'], $ri));
         $out[] = $item;
     }
@@ -177,11 +270,15 @@ function save_recipe(array $in, array $user): int
         foreach ((array)($in['ingredients'] ?? []) as $ing) {
             $name = str_or_null($ing['name'] ?? null, 200);
             if (!$name) continue;
-            q('INSERT INTO fb_ingredients (recipe_id, pos, amount, name, price, price_text, optional) VALUES (?,?,?,?,?,?,?)', [
+            $kind = ingredient_kind($ing);
+            q('INSERT INTO fb_ingredients (recipe_id, pos, amount, name, price, price_text, optional, pantry, pack, share) VALUES (?,?,?,?,?,?,?,?,?,?)', [
                 $id, $pos++, str_or_null($ing['amount'] ?? null, 50), $name, num_or_null($ing['price'] ?? null),
-                str_or_null($ing['price_text'] ?? null, 50), empty($ing['optional']) ? 0 : 1,
+                str_or_null($ing['price_text'] ?? null, 50), $kind === 'optional' ? 1 : 0, $kind === 'vorrat' ? 1 : 0,
+                str_or_null($ing['pack'] ?? null, 50), share_or_null($ing['share'] ?? null),
             ]);
         }
+        // Alte Schreibweise „pantry“ als Freitext: wird zu Vorrats-Zutaten
+        if ($vals['pantry']) pantry_text_to_ingredients($id, $vals['pantry']);
 
         // Schritte: abgleichen, damit Fotos und Kommentare an ihren Schritten hängen bleiben
         $existing = array_map('intval', array_column(q('SELECT id FROM fb_steps WHERE recipe_id = ?', [$id])->fetchAll(), 'id'));

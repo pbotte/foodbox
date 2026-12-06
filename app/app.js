@@ -308,7 +308,7 @@ const loadFilter = () => ({ ...emptyFilter(), ...JSON.parse(sessionStorage.getIt
 const saveFilter = (f) => sessionStorage.setItem(FILTER_KEY, JSON.stringify(f));
 
 async function viewList() {
-  const { recipes } = await api('recipes');
+  const { recipes, basics = [] } = await api('recipes');
   const F = loadFilter();
   const anleger = isAnleger();
   // Wertebereiche aus den Daten
@@ -474,15 +474,32 @@ async function viewList() {
     recipes.length ? [
       h('div', { class: 'fbar' }, h('div', { class: 'fsearchwrap' }, h('span', { class: 'fmag' }, '🔍'), search), toggleBtn),
       activeRow, panel, countLine, tiles,
+      basics.length ? h('p', { class: 'muted small basics' }, '🧂 Grundausstattung, die alle Rezepte voraussetzen: ', basics.join(', ')) : null,
     ] : h('p', { class: 'muted' }, 'Noch keine Rezepte.'));
 }
 
 // ============================================================ Rezept-Helfer
+// In der Tüte = weder optional noch aus dem Vorrat (Grundausstattung)
+const isBag = (i) => !i.optional && !i.pantry;
+const isGrund = (p) => (p?.category || '').trim().toLowerCase() === 'grundausstattung';
+// Tüte gesamt = Einkauf (ganze Packungen); pro Portion = Verbrauch (bei Anteil nur der genutzte Teil der Packung)
 function priceInfo(r) {
-  const core = r.ingredients.filter((i) => !i.optional);
+  const core = r.ingredients.filter(isBag);
   const sum = core.reduce((s, i) => s + (i.price || 0), 0);
+  const used = core.reduce((s, i) => s + (i.price || 0) * (i.share ?? 100) / 100, 0);
   const missing = core.filter((i) => i.price == null).length;
-  return { sum, missing, per: sum / (r.portions || 4), prefix: missing ? 'ab' : 'ca.' };
+  const partial = core.some((i) => i.share != null);
+  return { sum, used, missing, partial, per: used / (r.portions || 4), prefix: missing ? 'ab' : 'ca.' };
+}
+// „2 EL Olivenöl, 1 TL Salz, Pfeffer“ – oder der alte Freitext
+const pantryText = (r) => r.ingredients.filter((i) => i.pantry).map((i) => [i.amount, i.name].filter(Boolean).join(' ')).join(', ') || r.pantry || '';
+// Preis-Spalte: Packung und Preis, z. B. „Glas 350 g · 2,49 €“
+const priceLabel = (i) => [i.pack, i.price_text || euro(i.price)].filter(Boolean).join(' · ');
+function leftoverBlock(r) {
+  if (!r.leftovers?.length) return null;
+  return h('div', { class: 'leftovers' }, h('div', { class: 'kicker' }, 'Rest übrig?'),
+    r.leftovers.map((l) => h('p', { class: 'small' }, h('b', {}, l.name), ' passt auch in: ',
+      l.recipes.map((x, n) => [n ? ', ' : '', h('a', { href: `#/r/${x.id}` }, x.title)]))));
 }
 const mediaOf = (r, slot, stepId) => r.media.filter((m) => m.slot === slot && (stepId == null || m.step_id === stepId));
 const coverOf = (r) => mediaOf(r, 'cover').filter((m) => m.kind === 'image').pop();
@@ -492,7 +509,7 @@ function issues(r) {
   const add = (ok, text, kind = 'todo') => out.push({ ok, text, kind: ok ? 'ok' : kind });
   const p = priceInfo(r);
   add(!!r.subtitle, 'Kurzer Satz unter dem Namen (Untertitel)');
-  add(r.ingredients.filter((i) => !i.optional).length >= 3, 'Mindestens 3 Zutaten in der Tüte');
+  add(r.ingredients.filter(isBag).length >= 3, 'Mindestens 3 Zutaten in der Tüte');
   add(p.missing === 0, p.missing ? `${p.missing} Zutat(en) ohne Preis` : 'Alle Preise da');
   add(r.steps.length >= 3, 'Mindestens 3 Zubereitungsschritte');
   const longSteps = r.steps.filter((s) => s.text.length > 160).length;
@@ -882,7 +899,8 @@ async function viewRecipe(id) {
   const openCount = r.comments.filter((c) => !c.done).length;
   const iss = issues(r);
   const todo = iss.filter((i) => i.kind === 'todo').length;
-  const core = r.ingredients.filter((i) => !i.optional);
+  const core = r.ingredients.filter(isBag);
+  const pantry = r.ingredients.filter((i) => i.pantry);
   const bagBadge = h('span', { class: 'badge grey' });
   const updBag = () => {
     const n = core.filter((i) => haken(id).ings.includes(i.id)).length;
@@ -912,7 +930,7 @@ async function viewRecipe(id) {
     h('div', { class: 'facts' },
       h('div', { class: 'fact price' }, h('b', {}, `${p.prefix} ${euro(p.sum)}`), h('span', {}, 'Tüte gesamt')),
       h('div', { class: 'fact' }, h('b', {}, r.portions), h('span', {}, 'Portionen')),
-      h('div', { class: 'fact' }, h('b', {}, `${p.prefix} ${euro(p.per)}`), h('span', {}, 'pro Portion')),
+      h('div', { class: 'fact' }, h('b', {}, `${p.prefix} ${euro(p.per)}`), h('span', {}, p.partial ? 'pro Portion verbraucht' : 'pro Portion')),
       r.duration && h('div', { class: 'fact' }, h('b', {}, r.duration), h('span', {}, 'Gesamtzeit')),
       r.style && h('div', { class: 'fact' }, h('b', {}, r.style), h('span', {}, 'Stil')),
       r.kcal && h('div', { class: 'fact' }, h('b', {}, r.kcal), h('span', {}, 'kcal / Portion'))),
@@ -929,12 +947,16 @@ async function viewRecipe(id) {
           h('label', { class: 'tickl' }, h('input', { type: 'checkbox', checked: on, onchange: (e) => {
             hakenToggle(id, 'ings', i.id); e.target.closest('li').classList.toggle('got', e.target.checked); updBag();
           } }), h('span', {}, i.amount && h('b', {}, i.amount + ' '), i.name)),
-          i.price != null ? h('span', { class: 'p' }, euro(i.price)) : h('span', { class: 'p miss' }, 'Preis fehlt'));
+          i.price != null ? h('span', { class: 'p' }, priceLabel(i)) : h('span', { class: 'p miss' }, [i.pack, 'Preis fehlt'].filter(Boolean).join(' · ')));
       })),
-      r.pantry && h('p', { class: 'muted small' }, 'Aus dem Vorrat: ', r.pantry),
+      pantry.length ? [h('div', { class: 'kicker', style: { color: 'var(--grau)', marginTop: '10px' } }, 'Aus dem Vorrat'),
+        h('ul', { class: 'ing pantry' }, pantry.map((i) => h('li', {}, h('span', {}, i.amount && h('b', {}, i.amount + ' '), i.name))))]
+        : r.pantry && h('p', { class: 'muted small' }, 'Aus dem Vorrat: ', r.pantry),
+      p.partial && h('p', { class: 'muted small' }, '„Tüte gesamt“ ist der Einkauf. „Pro Portion“ zählt bei großen Packungen nur den Teil, den das Rezept braucht.'),
+      leftoverBlock(r),
       r.ingredients.some((i) => i.optional) && [h('div', { class: 'kicker', style: { color: 'var(--tomate)', marginTop: '10px' } }, 'Optional dazu'),
         h('ul', { class: 'ing' }, r.ingredients.filter((i) => i.optional).map((i) => h('li', {}, h('span', {}, i.amount && h('b', {}, i.amount + ' '), i.name),
-          h('span', { class: 'p' }, i.price_text || euro(i.price)))))],
+          h('span', { class: 'p' }, priceLabel(i)))))],
       ingCollage(r, ingPics, reload) || slideshow(r, ingPics, { onChange: reload })),
     h('div', { class: 'card' },
       h('div', { class: 'row' }, h('h2', {}, 'So geht’s'), h('div', { class: 'spacer' }),
@@ -1046,44 +1068,65 @@ async function viewEditor(id, startStep = 0) {
   }
 
   function renderStep1() {
-    if (!r.ingredients.length) r.ingredients.push({ amount: '', name: '', price: null, optional: false });
+    if (!r.ingredients.length) r.ingredients.push({ amount: '', name: '', price: null, optional: false, pantry: false });
     const list = h('div');
     const sum = h('div', { class: 'sumbox' });
     const updateSum = () => {
       const p = priceInfo(r);
       sum.replaceChildren(h('span', {}, 'Tüte ', h('b', {}, `${p.prefix} ${euro(p.sum)}`)),
-        h('span', {}, 'pro Portion ', h('b', {}, euro(p.per))),
+        h('span', {}, p.partial ? 'pro Portion verbraucht ' : 'pro Portion ', h('b', {}, euro(p.per))),
         h('span', { style: { color: '#ffb4a6' } }, p.missing ? `${p.missing} ohne Preis` : ''));
     };
     const byName = new Map(S.products.map((p) => [p.name.toLowerCase(), p]));
     const rows = () => list.replaceChildren(...r.ingredients.map((ing, i) => {
       const price = h('input', { value: ing.price == null ? '' : String(ing.price).replace('.', ','), inputmode: 'decimal', placeholder: '€',
         oninput: (e) => { ing.price = num(e.target.value); markDirty(); updateSum(); } });
+      const kindOf = () => ing.pantry ? 'vorrat' : ing.optional ? 'optional' : 'tuete';
+      const kind = h('select', { title: 'Wohin gehört die Zutat?', onchange: (e) => {
+        ing.optional = e.target.value === 'optional'; ing.pantry = e.target.value === 'vorrat'; markDirty(); updateSum(); sync();
+      } }, h('option', { value: 'tuete' }, 'In der Tüte'), h('option', { value: 'optional' }, 'Optional (nicht in der Tüte)'),
+        h('option', { value: 'vorrat' }, 'Aus dem Vorrat (Grundausstattung)'));
+      kind.value = kindOf();
+      const pack = h('input', { value: ing.pack || '', placeholder: 'Packung, z. B. Glas 350 g', title: 'Was man kauft – der Preis gilt für diese Packung',
+        oninput: (e) => { ing.pack = e.target.value; markDirty(); } });
+      const share = h('input', { value: ing.share != null ? `${ing.share} %` : '', inputmode: 'numeric', placeholder: '% gebraucht',
+        title: 'Wie viel der Packung das Rezept verbraucht (leer = alles). Zählt für den Preis pro Portion; der Rest bekommt Rezeptvorschläge.',
+        oninput: (e) => { const n = Math.round(num(e.target.value.replace('%', '')) ?? NaN); ing.share = n >= 1 && n < 100 ? n : null; markDirty(); updateSum(); } });
+      // Vorrat hat keinen Preis und keine Packung
+      const sync = () => { const v = ing.pantry; price.style.visibility = v ? 'hidden' : ''; pack.hidden = share.hidden = v; };
+      sync();
       return h('div', { class: 'erow' },
         h('input', { value: ing.amount || '', placeholder: 'Menge', oninput: (e) => { ing.amount = e.target.value; markDirty(); } }),
         h('input', { value: ing.name, placeholder: 'Zutat', list: 'products',
           oninput: (e) => {
             ing.name = e.target.value; markDirty();
             const hit = byName.get(e.target.value.trim().toLowerCase());
-            if (hit && hit.price != null && ing.price == null) { ing.price = hit.price; price.value = String(hit.price).replace('.', ','); }
+            if (hit && isGrund(hit)) { // Grundausstattung: kommt aus dem Vorrat
+              ing.pantry = true; ing.optional = false; kind.value = 'vorrat'; sync();
+            } else {
+              if (hit && hit.price != null && ing.price == null) { ing.price = hit.price; price.value = String(hit.price).replace('.', ','); }
+              if (hit && hit.pack && !ing.pack) { ing.pack = hit.pack; pack.value = hit.pack; }
+            }
             updateSum();
           } }),
         price,
         h('div', { class: 'tools' },
           h('button', { type: 'button', title: 'nach oben', onclick: () => { if (i) { [r.ingredients[i - 1], r.ingredients[i]] = [r.ingredients[i], r.ingredients[i - 1]]; markDirty(); rows(); } } }, '↑'),
           h('button', { type: 'button', title: 'entfernen', onclick: () => { r.ingredients.splice(i, 1); markDirty(); rows(); updateSum(); } }, '✕')),
-        h('label', { class: 'opt' }, h('input', { type: 'checkbox', checked: ing.optional, onchange: (e) => { ing.optional = e.target.checked; markDirty(); updateSum(); } }), 'optional (nicht in der Tüte)'));
+        h('div', { class: 'opt' }, kind, pack, share));
     }));
     rows(); updateSum();
     return [
-      h('div', { class: 'hint' }, 'Beim Tippen schlägt die App Artikel aus der Preisliste vor und übernimmt den Preis. Optionale Zutaten zählen nicht zum Tütenpreis.'),
-      h('datalist', { id: 'products' }, S.products.map((p) => h('option', { value: p.name }, p.price != null ? euro(p.price) : ''))),
+      h('div', { class: 'hint' }, 'Beim Tippen schlägt die App Artikel aus der Preisliste vor und übernimmt Preis und Packung. Optionale Zutaten und der Vorrat zählen nicht zum Tütenpreis. ',
+        'Grundausstattung (Öl, Salz, …) mit Menge eintragen – sie wird automatisch „Aus dem Vorrat“. ',
+        'Große Packung, kleine Menge? Menge = was das Rezept braucht (1 TL), Packung = was man kauft (Glas 350 g), dazu ungefähr, wie viel Prozent verbraucht werden.'),
+      h('datalist', { id: 'products' }, S.products.map((p) => h('option', { value: p.name }, isGrund(p) ? 'Grundausstattung' : [p.pack, p.price != null ? euro(p.price) : ''].filter(Boolean).join(' · ')))),
       list,
       h('button', { type: 'button', class: 'btn', style: { marginTop: '10px' }, onclick: () => {
-        r.ingredients.push({ amount: '', name: '', price: null, optional: false }); markDirty(); rows();
+        r.ingredients.push({ amount: '', name: '', price: null, optional: false, pantry: false }); markDirty(); rows();
         list.lastChild.querySelector('input').focus();
       } }, '+ Zutat'),
-      field('pantry', 'Aus dem Vorrat (nicht in der Tüte)', { placeholder: 'Olivenöl, Salz, Pfeffer' }),
+      r.pantry && field('pantry', 'Aus dem Vorrat (alt – besser oben als Zutaten „Aus dem Vorrat“ eintragen)', { placeholder: 'Olivenöl, Salz, Pfeffer' }),
       sum,
     ];
   }
@@ -1483,13 +1526,13 @@ async function viewCook(id, page) {
   } : null;
   // Schritt-Punkte oben: zeigen, was schon abgehakt ist; antippen springt hin
   const dots = h('div', { class: 'dots-cook' },
-    h('button', { type: 'button', class: 'dc' + (page === 0 ? ' cur' : '') + (r.ingredients.filter((i) => !i.optional).every((i) => haken(id).ings.includes(i.id)) ? ' done' : ''),
+    h('button', { type: 'button', class: 'dc' + (page === 0 ? ' cur' : '') + (r.ingredients.filter(isBag).every((i) => haken(id).ings.includes(i.id)) ? ' done' : ''),
       title: 'Zutaten', onclick: () => goto(0) }, '🛍'),
     r.steps.map((st, n) => h('button', { type: 'button', class: 'dc' + (page === n + 1 ? ' cur' : '') + (haken(id).steps.includes(st.id) ? ' done' : ''),
       title: `Schritt ${n + 1}`, onclick: () => goto(n + 1) }, haken(id).steps.includes(st.id) ? '✓' : n + 1)));
 
   if (page === 0) {
-    const ing = r.ingredients.filter((i) => !i.optional);
+    const ing = r.ingredients.filter(isBag);
     const countLine = h('p', { class: 'small', style: { fontWeight: 600 } });
     const updCount = () => {
       const n = ing.filter((i) => haken(id).ings.includes(i.id)).length;
@@ -1509,7 +1552,7 @@ async function viewCook(id, page) {
         return lab;
       })),
       countLine,
-      r.pantry && h('p', { class: 'muted' }, 'Aus dem Vorrat: ', r.pantry),
+      pantryText(r) && h('p', { class: 'muted' }, 'Aus dem Vorrat: ', pantryText(r)),
       r.equipment && h('p', { class: 'muted' }, r.equipment),
       slideshow(r, mediaOf(r, 'zutaten'), { onChange: reload }),
       anleger && [h('div', { class: 'hint' }, '📷 Jetzt ist der beste Moment für das Zutatenfoto: alles nebeneinander, von oben, Tageslicht.'),
@@ -1676,11 +1719,12 @@ async function viewProducts() {
   const row = (p) => {
     const name = h('input', { value: p.name }); const price = h('input', { value: p.price == null ? '' : String(p.price).replace('.', ','), inputmode: 'decimal', style: { width: '80px' } });
     const cat = h('input', { value: p.category || '', list: 'cats', style: { width: '120px' } });
+    const pack = h('input', { value: p.pack || '', placeholder: p.id ? '' : 'z. B. Glas 350 g', style: { width: '130px' } });
     const saveBtn = h('button', { class: 'btn small', onclick: async () => {
-      const r = await act(() => api('product_save', { body: { id: p.id, name: name.value, price: price.value, category: cat.value } }), 'Gespeichert');
+      const r = await act(() => api('product_save', { body: { id: p.id, name: name.value, price: price.value, category: cat.value, pack: pack.value } }), 'Gespeichert');
       p.id = r.id; S.products = null;
     } }, '✓');
-    return h('tr', { 'data-name': p.name.toLowerCase() }, h('td', {}, name), h('td', {}, price), h('td', {}, cat), h('td', {}, saveBtn,
+    return h('tr', { 'data-name': p.name.toLowerCase() }, h('td', {}, name), h('td', {}, pack), h('td', {}, price), h('td', {}, cat), h('td', {}, saveBtn,
       p.id && h('button', { class: 'btn small danger', onclick: async (e) => {
         if (!confirm(`„${p.name}“ aus der Preisliste löschen?`)) return;
         await act(() => api('product_delete', { body: { id: p.id } })); e.target.closest('tr').remove(); S.products = null;
@@ -1690,11 +1734,12 @@ async function viewProducts() {
   filter.oninput = () => tbody.querySelectorAll('tr').forEach((tr) => { tr.hidden = !(tr.dataset.name || '').includes(filter.value.toLowerCase()); });
   mount(
     h('div', { class: 'row' }, h('h1', {}, 'Preisliste'), h('div', { class: 'spacer' }),
-      h('button', { class: 'btn primary', onclick: () => { const tr = row({ id: null, name: '', price: null, category: '' }); tbody.prepend(tr); tr.querySelector('input').focus(); } }, '+ Artikel')),
-    h('p', { class: 'muted small' }, 'Artikel aus dem Laden. Beim Rezept-Anlegen werden sie vorgeschlagen und der Preis übernommen.'),
+      h('button', { class: 'btn primary', onclick: () => { const tr = row({ id: null, name: '', price: null, category: '', pack: '' }); tbody.prepend(tr); tr.querySelector('input').focus(); } }, '+ Artikel')),
+    h('p', { class: 'muted small' }, 'Artikel aus dem Laden. Beim Rezept-Anlegen werden sie vorgeschlagen, Preis und Packung werden übernommen. ',
+      'Artikel der Gruppe „Grundausstattung“ (Öl, Salz, Zucker …) setzen alle Rezepte voraus: Sie kommen „Aus dem Vorrat“ und stehen als Hinweis unter der Rezeptliste.'),
     filter,
-    h('datalist', { id: 'cats' }, [...new Set(products.map((p) => p.category).filter(Boolean))].map((c) => h('option', { value: c }))),
-    h('div', { class: 'card', style: { overflowX: 'auto' } }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Artikel'), h('th', {}, 'Preis'), h('th', {}, 'Gruppe'), h('th'))), tbody)));
+    h('datalist', { id: 'cats' }, [...new Set(['Grundausstattung', ...products.map((p) => p.category).filter(Boolean)])].map((c) => h('option', { value: c }))),
+    h('div', { class: 'card', style: { overflowX: 'auto' } }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Artikel'), h('th', {}, 'Packung'), h('th', {}, 'Preis'), h('th', {}, 'Gruppe'), h('th'))), tbody)));
 }
 
 // ============================================================ Nutzer

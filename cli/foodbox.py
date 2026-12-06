@@ -14,7 +14,7 @@ Beispiele:
   foodbox.py new neues-rezept.json                       # neues Rezept anlegen (Entwurf)
   foodbox.py publish 3 | unpublish 3
   foodbox.py products [--search Nudeln]
-  foodbox.py product-set "Reisnudeln" 2,49 --category Kohlenhydrat [--id 7]
+  foodbox.py product-set "Reisnudeln" 2,49 --category Kohlenhydrat [--pack "Beutel 250 g"] [--id 7]
   foodbox.py pending | approve 12 13 | comment 3 "Text" [--step 2]
   foodbox.py upload 3 foto.jpg --step 2 [--caption "Alles in die Pfanne"]
   foodbox.py upload 3 titel.jpg --slot cover
@@ -150,14 +150,19 @@ def cmd_recipes(a):
 def cmd_recipe(a):
     r = request("recipe", params={"id": a.id})["recipe"]
     if a.summary:
-        core = [i for i in r["ingredients"] if not i["optional"]]
+        core = [i for i in r["ingredients"] if not i["optional"] and not i.get("pantry")]
         total = sum(i["price"] or 0 for i in core)
         print(f"{r['title']} (#{r['id']}, {'veröffentlicht' if r['status'] == 'fertig' else 'Entwurf'})")
         print(f"  {r.get('subtitle') or ''}")
         print(f"  Tüte {euro(total)} · {r['portions']} Portionen · {r.get('duration') or '–'} · {r.get('style') or '–'} · {r.get('kcal') or '–'} kcal")
         print("  Zutaten:")
         for i in r["ingredients"]:
-            print(f"    {'(opt) ' if i['optional'] else ''}{i.get('amount') or ''} {i['name']}: {i.get('price_text') or euro(i['price'])}")
+            if i.get("pantry"):
+                print(f"    (Vorrat) {i.get('amount') or ''} {i['name']}")
+                continue
+            pack = f"{i['pack']} · " if i.get("pack") else ""
+            share = f" ({i['share']} % verbraucht)" if i.get("share") else ""
+            print(f"    {'(opt) ' if i['optional'] else ''}{i.get('amount') or ''} {i['name']}: {pack}{i.get('price_text') or euro(i['price'])}{share}")
         print("  Schritte:")
         for n, s in enumerate(r["steps"], 1):
             media = [m for m in r["media"] if m["step_id"] == s["id"]]
@@ -207,22 +212,22 @@ def cmd_products(a):
     if a.search:
         rows = [p for p in rows if a.search.lower() in p["name"].lower()]
     for p in rows:
-        print(f"#{p['id']:<4} {p['name']:<36} {euro(p['price']):>9}  {p.get('category') or ''}")
+        print(f"#{p['id']:<4} {p['name']:<36} {euro(p['price']):>9}  {p.get('category') or ''}"
+              + (f"  ({p['pack']})" if p.get("pack") else ""))
 
 
 def cmd_product_set(a):
-    body = {"name": a.name, "price": price_arg(a.price), "category": a.category}
+    body = {"name": a.name, "price": price_arg(a.price), "category": a.category, "pack": a.pack}
     if a.id:
         body["id"] = a.id
-    elif a.category is None:
-        # Bestehenden Artikel gleichen Namens aktualisieren statt doppelt anlegen
-        same = [p for p in request("products")["products"] if p["name"].lower() == a.name.lower()]
-        if same:
-            body["id"], body["category"] = same[0]["id"], same[0].get("category")
     else:
+        # Bestehenden Artikel gleichen Namens aktualisieren statt doppelt anlegen; Gruppe und Packung behalten
         same = [p for p in request("products")["products"] if p["name"].lower() == a.name.lower()]
         if same:
             body["id"] = same[0]["id"]
+            for k in ("category", "pack"):
+                if body[k] is None:
+                    body[k] = same[0].get(k)
     r = request("product_save", body=body)
     print(f"Artikel #{r['id']} {a.name}: {euro(body['price'])}")
 
@@ -352,7 +357,8 @@ def main():
     s = sub.add_parser("delete-recipe", help="Rezept endgültig löschen"); s.add_argument("id", type=int); s.set_defaults(fn=cmd_delete_recipe)
     s = sub.add_parser("products", help="Preisliste"); s.add_argument("--search"); s.set_defaults(fn=cmd_products)
     s = sub.add_parser("product-set", help="Artikel anlegen/ändern"); s.add_argument("name"); s.add_argument("price")
-    s.add_argument("--category"); s.add_argument("--id", type=int); s.set_defaults(fn=cmd_product_set)
+    s.add_argument("--category"); s.add_argument("--pack", help="Packung, z. B. 'Glas 350 g'")
+    s.add_argument("--id", type=int); s.set_defaults(fn=cmd_product_set)
     s = sub.add_parser("product-delete"); s.add_argument("id", type=int); s.set_defaults(fn=cmd_product_delete)
     sub.add_parser("pending", help="Kommentare zur Freigabe").set_defaults(fn=cmd_pending)
     s = sub.add_parser("approve", help="Kommentare freigeben"); s.add_argument("ids", type=int, nargs="+"); s.set_defaults(fn=cmd_approve)

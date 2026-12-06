@@ -40,6 +40,18 @@ check('str leer', null, str_or_null('   '));
 check('str max', 'äöü', str_or_null('äöüß', 3));
 check('str zahl', '5', str_or_null(5));
 
+// Vorrat, Packung, Anteil
+check('pantry_split', ['Olivenöl', 'Salz', 'Pfeffer'], pantry_split('Olivenöl, Salz und Pfeffer.'));
+check('pantry_split leer', [], pantry_split(' , '));
+check('pantry_split Wortteil', ['Gemüsebrühe', 'Zucker'], pantry_split('Gemüsebrühe; Zucker'));
+check('share prozent', 10, share_or_null('10 %'));
+check('share komma', 13, share_or_null('12,6'));
+foreach (['', null, '0', '100', 150, 'viel'] as $v) check('share ' . json_encode($v), null, share_or_null($v));
+check('kind vorrat', 'vorrat', ingredient_kind(['pantry' => true, 'optional' => true]));
+check('kind optional', 'optional', ingredient_kind(['optional' => 1]));
+check('kind tuete', 'tuete', ingredient_kind([]));
+check('kind explizit', 'optional', ingredient_kind(['kind' => 'optional', 'pantry' => true]));
+
 // valid_slot
 foreach (['cover', 'zutaten', 'step', 'extra', 'szene:uhr', 'szene:laden-schwenk_2'] as $ok) check("slot $ok", true, valid_slot($ok));
 foreach (['', 'Cover', 'szene:', 'szene:' . str_repeat('a', 31), 'szene:../x', 'step ', "cover\n"] as $bad) {

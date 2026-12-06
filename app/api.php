@@ -136,7 +136,8 @@ try {
             if (!current_user()) $list = array_values(array_filter($list, fn($it) => $it['status'] === 'fertig'));
             if (!is_anleger()) foreach ($list as &$it) $it['pending_comments'] = 0;
             unset($it);
-            json_out(['recipes' => $list]);
+            // Grundausstattung (Preisliste, Gruppe „Grundausstattung“): setzen alle Rezepte voraus
+            json_out(['recipes' => $list, 'basics' => basics()]);
 
         case 'recipe':
             $r = load_recipe((int)($_GET['id'] ?? 0));
@@ -149,6 +150,8 @@ try {
             unset($c);
             // Nicht freigegebene Kommentare sieht nur der Anleger – und wer sie geschrieben hat
             if (!is_anleger()) $r['comments'] = array_values(array_filter($r['comments'], fn($c) => $c['approved'] || $c['mine']));
+            // Reste: andere Rezepte mit derselben Zutat (Entwürfe nur für Angemeldete)
+            $r['leftovers'] = leftover_tips($r, (bool)$u);
             json_out(['recipe' => $r]);
 
         case 'recipe_save':
@@ -186,6 +189,7 @@ try {
             json_out(['products' => array_map(fn($p) => [
                 'id' => (int)$p['id'], 'name' => $p['name'],
                 'price' => $p['price'] === null ? null : (float)$p['price'], 'category' => $p['category'],
+                'pack' => $p['pack'] ?? null,
             ], q('SELECT * FROM fb_products ORDER BY category, name')->fetchAll())]);
 
         case 'product_save':
@@ -193,11 +197,11 @@ try {
             require_anleger();
             $name = str_or_null($in['name'] ?? null, 200);
             if (!$name) fail('Name fehlt.');
-            $vals = [$name, num_or_null($in['price'] ?? null), str_or_null($in['category'] ?? null, 50)];
+            $vals = [$name, num_or_null($in['price'] ?? null), str_or_null($in['category'] ?? null, 50), str_or_null($in['pack'] ?? null, 50)];
             $id = int_or_null($in['id'] ?? null);
-            if ($id) q('UPDATE fb_products SET name = ?, price = ?, category = ? WHERE id = ?', [...$vals, $id]);
+            if ($id) q('UPDATE fb_products SET name = ?, price = ?, category = ?, pack = ? WHERE id = ?', [...$vals, $id]);
             else {
-                q('INSERT INTO fb_products (name, price, category) VALUES (?,?,?)', $vals);
+                q('INSERT INTO fb_products (name, price, category, pack) VALUES (?,?,?,?)', $vals);
                 $id = (int)db()->lastInsertId();
             }
             json_out(['id' => $id]);
