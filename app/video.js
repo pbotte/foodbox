@@ -1,5 +1,5 @@
 'use strict';
-/* Food Box – Video-Export (Test): schneidet die Clips und Fotos eines Rezepts im Browser
+/* Food Box – Video-Export: schneidet die Clips und Fotos eines Rezepts im Browser
    mit ffmpeg.wasm zu einem Hochformat-Video (9:16) zusammen und blendet die Kommentare ein.
    Läuft komplett auf dem Gerät; der Server bekommt nur das fertige Video, wenn man es hochlädt. */
 
@@ -460,7 +460,7 @@ async function viewVideo(id) {
 
   mount(
     h('a', { href: `#/r/${id}`, class: 'muted small' }, '← ', r.title),
-    h('div', { class: 'row' }, h('h1', {}, '🎬 Video-Export'), h('span', { class: 'badge grey' }, 'Test')),
+    h('h1', {}, '🎬 Video-Export'),
     h('select', { class: 'vx-recipe', onchange: (e) => { location.hash = `#/video/${e.target.value}`; } },
       recipes.map((x) => h('option', { value: x.id, selected: x.id === id }, x.title + (x.videos ? ` (${x.videos} Clips)` : '')))),
     h('div', { class: 'hint' }, 'Alles passiert hier im Browser mit ffmpeg.wasm. Beim ersten Mal werden ca. 31 MB geladen (danach aus dem Cache). Am Computer geht es deutlich schneller als am Handy; große Clips brauchen viel Arbeitsspeicher. Der Ton wird entfernt.'),
