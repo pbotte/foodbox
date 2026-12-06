@@ -14,7 +14,7 @@ Gegen Spam: unsichtbares Fallen-Feld für Bots und höchstens 8 Gast-Kommentare 
 
 ## Was die App kann
 
-- **Rezept-Assistent** in 5 Schritten: Grunddaten → Zutaten → Zubereitung → Tipps → Prüfen.
+- **Rezept-Assistent** in 5 Schritten: Grunddaten → Zutaten → Zubereitung → Tipps → Prüfen. Schritte, Tipps und Variationen können **fett**, *kursiv*, Aufzählungen (`- `), Nummerierungen (`1. `) und Zeilenumbrüche enthalten (Knopfleiste über dem Textfeld). Gespeichert wird der Rohtext; dargestellt wird er von `text.js` in App, Kochmodus und Rezeptkarte.
   Zutaten werden aus der Preisliste des Ladens vorgeschlagen (Preis wird übernommen), Tütenpreis und Preis pro Portion rechnen live mit. Ungespeicherte Eingaben bleiben als Entwurf auf dem Gerät.
 - **Kochmodus**: ein Schritt pro Bildschirm, große Schrift, Bildschirm bleibt an, Timer aus den Minuten-Angaben, Wischen zum Blättern. Bei jedem Schritt Knöpfe für 📷 Foto und 🎬 Video und Schnell-Kommentare.
 - **Shotliste**: zeigt, welche Fotos für die Karte noch fehlen (fertiges Gericht, Zutaten, jeder Schritt), dazu der Reel-Ablauf (Uhr → Tür → Laden-Schwenk → Tisch → Tüte → Küche → Ergebnis) und Clips pro Schritt, jeweils mit Tipps zu Format und Länge.
@@ -64,6 +64,7 @@ Technisch: dieselbe JSON-API (`api.php?action=…`) wie die App, angemeldet übe
 | Datei | Zweck |
 |---|---|
 | `index.html`, `app.js`, `app.css` | die App (ohne Build-Schritt, ohne Fremdbibliotheken) |
+| `text.js` | Formatierung der Rezepttexte (fett, kursiv, Listen) für App und Karte |
 | `sw.js`, `manifest.webmanifest`, `icons/` | PWA: Installation, Offline-Ansicht der Rezepte |
 | `api.php`, `lib/` | JSON-Schnittstelle, Rechte, Datenbank |
 | `karte.html`, `karte.js`, `karte.css`, `qr.js` | Rezeptkarte mit QR-Code, Export als PDF |

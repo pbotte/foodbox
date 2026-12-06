@@ -48,6 +48,11 @@ function h(tag, attrs, ...kids) {
   if (value !== undefined) el.value = value;
   return el;
 }
+// Textfeld mit Knopfleiste für **fett**, *kursiv*, Aufzählung und Nummerierung (siehe text.js)
+const fmtField = (ta) => h('div', { class: 'fmtfield' }, FbText.toolbar(ta), ta);
+// Label explizit ans Textfeld binden – sonst „klickt“ der Text den ersten Knopf der Leiste
+const fmtLabel = (text, ta) => { ta.id = ta.id || 'fmt' + (fmtLabel.n = (fmtLabel.n || 0) + 1); return h('label', { for: ta.id }, text, fmtField(ta)); };
+const fmtHint = () => h('div', { class: 'muted small' }, 'Formatieren: **fett**, *kursiv*, Zeile mit „- “ = Aufzählung, „1. “ = Nummerierung, Leerzeile = neuer Absatz.');
 const euro = (n) => n == null ? '' : n.toFixed(2).replace('.', ',') + ' €';
 const num = (v) => { if (v == null || v === '') return null; const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -785,15 +790,15 @@ async function viewRecipe(id) {
       h('p', { class: 'muted small', style: { margin: '0 0 4px' } }, 'Tipp: Nummer antippen = Schritt erledigt.'),
       r.steps.map((s, i) => h('div', { class: 'step' + (haken(id).steps.includes(s.id) ? ' stepdone' : '') },
         stepTick(id, s, i),
-        h('div', {}, h('div', {}, s.text, s.minutes ? h('span', { class: 'muted small' }, ` (${s.minutes} Min.)`) : null),
+        h('div', {}, h('div', {}, FbText.node(s.text, 'span'), s.minutes ? h('span', { class: 'muted small' }, ` (${s.minutes} Min.)`) : null),
           slideshow(r, mediaOf(r, 'step', s.id), { onChange: reload }),
           commentBlock(r, s.id, reload)))),
       h('div', { class: 'step' }, h('div', { class: 'nr', style: { background: 'var(--grau)' } }, '…'),
         h('div', {}, h('b', {}, 'Allgemein zum Rezept'), commentBlock(r, null, reload)))),
     (r.target_groups.length || r.variations.length) && h('div', { class: 'card' },
       Object.keys(r.group_tips).length ? [h('h2', {}, 'Passend gemacht'),
-        Object.entries(r.group_tips).map(([g, t]) => h('p', {}, h('b', {}, g + ': '), t))] : null,
-      r.variations.length ? [h('h2', {}, 'Variationen'), h('ul', {}, r.variations.map((v) => h('li', {}, h('b', {}, v.title + ': '), v.text)))] : null),
+        Object.entries(r.group_tips).map(([g, t]) => h('div', { class: 'tipline' }, h('b', {}, g + ': '), FbText.node(t, 'span')))] : null,
+      r.variations.length ? [h('h2', {}, 'Variationen'), h('ul', {}, r.variations.map((v) => h('li', {}, h('b', {}, v.title + ': '), FbText.node(v.text, 'span'))))] : null),
     r.video_url && h('p', {}, '🎬 Video: ', h('a', { href: r.video_url, target: '_blank', rel: 'noopener' }, r.video_url)),
     anleger && h('div', { class: 'actions', style: { marginTop: '24px' } },
       h('button', { class: 'btn danger', onclick: async () => {
@@ -944,8 +949,8 @@ async function viewEditor(id, startStep = 0) {
       return h('div', { class: 'srow' },
         h('div', { class: 'nr' }, i + 1),
         h('div', {},
-          h('textarea', { value: s.text, placeholder: i === 0 ? 'Ofen auf 200 °C Umluft vorheizen.' : 'Was passiert in diesem Schritt?', maxlength: 2000,
-            oninput: (e) => { s.text = e.target.value; markDirty(); cnt.textContent = longText(s.text); } }),
+          fmtField(h('textarea', { value: s.text, placeholder: i === 0 ? 'Ofen auf 200 °C Umluft vorheizen.' : 'Was passiert in diesem Schritt?', maxlength: 2000,
+            oninput: (e) => { s.text = e.target.value; markDirty(); cnt.textContent = longText(s.text); } })),
           cnt,
           h('div', { class: 'under' },
             h('input', { type: 'number', min: 0, inputmode: 'numeric', placeholder: 'Min.', value: s.minutes ?? '',
@@ -969,6 +974,7 @@ async function viewEditor(id, startStep = 0) {
     rows(); updTotal();
     return [
       h('div', { class: 'hint' }, 'Ein Schritt = ein Foto. Mit einem Verb anfangen („Schneiden“, „Anbraten“). Die Karte hat Platz für 6 Schritte. Die ca. Minuten pro Schritt ergeben im Kochmodus die Restzeit. Wo man warten muss (Backen, Köcheln), „⏱ Timer“ ankreuzen – dann gibt es dort einen Timer.'),
+      fmtHint(),
       list,
       h('button', { type: 'button', class: 'btn', style: { marginTop: '10px' }, onclick: () => {
         r.steps.push({ text: '', minutes: null }); markDirty(); rows(); list.lastChild.querySelector('textarea').focus();
@@ -979,10 +985,10 @@ async function viewEditor(id, startStep = 0) {
 
   function renderStep3() {
     const vars = h('div');
-    const vrows = () => vars.replaceChildren(...r.variations.map((v, i) => h('div', { class: 'grid2', style: { gridTemplateColumns: '140px 1fr auto', alignItems: 'end' } },
+    const vrows = () => vars.replaceChildren(...r.variations.map((v, i) => h('div', { class: 'grid2', style: { gridTemplateColumns: '140px 1fr auto', alignItems: 'start' } },
       h('label', {}, 'Titel', h('input', { value: v.title, placeholder: 'Vegan', oninput: (e) => { v.title = e.target.value; markDirty(); } })),
-      h('label', {}, 'Idee', h('input', { value: v.text, placeholder: 'Käse weglassen, dafür Hummus …', oninput: (e) => { v.text = e.target.value; markDirty(); } })),
-      h('button', { type: 'button', class: 'btn small', style: { marginBottom: '12px' }, onclick: () => { r.variations.splice(i, 1); markDirty(); vrows(); } }, '✕'))));
+      fmtLabel('Idee', h('textarea', { value: v.text, rows: 2, maxlength: 400, placeholder: 'Käse weglassen, dafür Hummus …', oninput: (e) => { v.text = e.target.value; markDirty(); } })),
+      h('button', { type: 'button', class: 'btn small', style: { marginTop: '24px' }, onclick: () => { r.variations.splice(i, 1); markDirty(); vrows(); } }, '✕'))));
     vrows();
     return [
       h('h2', {}, 'Für wen passt es?'),
@@ -991,7 +997,8 @@ async function viewEditor(id, startStep = 0) {
         e.target.classList.toggle('off'); markDirty();
       } }, g))),
       h('div', { class: 'hint' }, 'Homeoffice: schnell, eine Person. Familie: gesund, 3–5 Leute, günstig. Kollegenessen: wenige Töpfe, viel vorbereitet.'),
-      GROUPS.map((g) => h('label', {}, `Tipp für ${g}`, h('input', { value: r.group_tips[g] || '', placeholder: GROUP_HINTS[g],
+      fmtHint(),
+      GROUPS.map((g) => fmtLabel(`Tipp für ${g}`, h('textarea', { value: r.group_tips[g] || '', rows: 2, maxlength: 500, placeholder: GROUP_HINTS[g],
         oninput: (e) => { r.group_tips = { ...r.group_tips, [g]: e.target.value }; markDirty(); } }))),
       h('h2', { style: { marginTop: '20px' } }, 'Variationen'),
       vars,
@@ -1281,7 +1288,7 @@ async function viewCook(id, page) {
           : h('div', { class: 'row' },
             h('button', { type: 'button', class: 'btn small ghost', title: 'Prüfen, ob der Ton zu hören ist', onclick: () => { sounds.alarm(); } }, '🔔'),
             h('button', { type: 'button', class: 'btn small tomato', onclick: () => {
-              startTimer(`Schritt ${nr}`, s.minutes, s.id, { rid: id, page: nr, text: s.text });
+              startTimer(`Schritt ${nr}`, s.minutes, s.id, { rid: id, page: nr, text: FbText.plain(s.text) });
               reload();
             } }, `▶ Timer · ${s.minutes} Min.`))),
       h('div', { class: 'progress' }, h('i', { style: { width: '0%' } })),
@@ -1357,7 +1364,7 @@ async function viewCook(id, page) {
     const s = r.steps[page - 1];
     content = [
       h('div', { class: 'kicker' }, `Schritt ${page} von ${r.steps.length}`),
-      h('div', { class: 'bigtext' + (haken(id).steps.includes(s.id) ? ' stepdone' : '') }, s.text),
+      h('div', { class: 'bigtext' + (haken(id).steps.includes(s.id) ? ' stepdone' : '') }, FbText.node(s.text)),
       timerBox(s, page),
       h('div', { class: 'row' }, doneBtn(s)),
       slideshow(r, mediaOf(r, 'step', s.id), { onChange: reload }),

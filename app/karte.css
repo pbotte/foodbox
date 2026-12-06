@@ -113,7 +113,13 @@
     background: var(--tomate); color: #fff; font-weight: 700; font-size: 9pt;
     margin: 2.5mm 0 1.2mm;
   }
-  .schritt p { margin: 0; font-size: 9.5pt; line-height: 1.35; }
+  .schritt p, .schritt .text { margin: 0; font-size: 9.5pt; line-height: 1.35; }
+  .schritt .text p, .zg .text p { margin: 0 0 .8mm; }
+  .schritt .text ul, .schritt .text ol, .zg .text ul, .zg .text ol, .tipp-variante li ul, .tipp-variante li ol { margin: .5mm 0; padding-left: 4.5mm; }
+  .schritt .text li, .zg .text li, .tipp-variante li li { margin: 0; }
+  .tipp-variante li > p { margin: 0 0 .8mm; }
+  .tipp-variante li > p:first-of-type { display: inline; }
+  .tipp-variante li > p:first-of-type + * { margin-top: .8mm; }
   .schritt.fertig .foto { padding: 0; border: none; background: none; }
   .schritt.fertig .foto img { width: 100%; height: 100%; object-fit: cover; border-radius: 3mm; }
   .schritt.fertig .nr { background: var(--gruen); }
@@ -125,7 +131,7 @@
   .kasten li { margin-bottom: .8mm; }
   .zielgruppen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; }
   .zg .titel { font-weight: 600; font-size: 9pt; color: #3f5c1c; }
-  .zg p { margin: .8mm 0 0; font-size: 8.5pt; line-height: 1.4; color: #4b4840; }
+  .zg p, .zg > .text { margin: .8mm 0 0; font-size: 8.5pt; line-height: 1.4; color: #4b4840; }
   .tipp-variante { font-size: 9pt; }
 
   /* ---------- Gericht ohne Foto ---------- */

@@ -30,7 +30,7 @@ function seiten(r) {
   const schritte = r.steps.slice(0, 6).map((s, i) => {
     const b = bild('step', s.id)[0];
     return `<div class="schritt"><div class="platzhalter foto${b ? ' mit-bild' : ''}">${b ? `<img src="${esc(b.url)}" alt="">` : `Foto Schritt ${i + 1}`}</div>
-      <div class="nr">${i + 1}</div><p>${esc(s.text)}</p></div>`;
+      <div class="nr">${i + 1}</div><div class="text">${FbText.html(s.text)}</div></div>`;
   }).join('');
   const fertig = `<div class="schritt${cover ? ' fertig' : ''}"><div class="platzhalter foto">${cover ? `<img src="${esc(cover.url)}" alt="">` : 'Foto fertiges Gericht'}</div>
     <div class="nr" style="background:var(--gruen)">✓</div><p><b>Fertig – genießen!</b></p></div>`;
@@ -86,12 +86,12 @@ function seiten(r) {
     <div class="kasten">
       <div class="kicker">Für jede Runde</div>
       <h3>Passend gemacht</h3>
-      <div class="zielgruppen">${tipps.map(([g, t]) => `<div class="zg"><div class="titel">${esc(g)}</div><p>${esc(t)}</p></div>`).join('')}</div>
+      <div class="zielgruppen">${tipps.map(([g, t]) => `<div class="zg"><div class="titel">${esc(g)}</div><div class="text">${FbText.html(t)}</div></div>`).join('')}</div>
     </div>
     <div class="kasten tipp-variante">
       <div class="kicker" style="color:var(--tomate)">Variationen</div>
       <h3>Mal anders</h3>
-      <ul>${r.variations.map((v) => `<li><b>${esc(v.title)}:</b> ${esc(v.text)}</li>`).join('')}</ul>
+      <ul>${r.variations.map((v) => `<li><b>${esc(v.title)}:</b> ${FbText.html(v.text)}</li>`).join('')}</ul>
     </div>
   </div>
 </section>`;

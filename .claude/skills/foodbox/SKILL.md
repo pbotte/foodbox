@@ -68,6 +68,7 @@ python3 cli/foodbox.py <befehl> …
 - `status`: `entwurf` (nur angemeldet sichtbar) oder `fertig` (öffentlich). Zum Veröffentlichen lieber `publish` benutzen.
 - Schritte mit vorhandener `id` behalten ihre Fotos und Kommentare – beim Ändern **immer erst `recipe ID` lesen, dann bearbeiten und mit `save` zurückschreiben**, nie Schritte ohne ihre `id` neu aufbauen.
 - `timer: true` nur zusammen mit `minutes`. Die Karte hat Platz für 6 Schritte; Schritttexte kurz halten (≤ 160 Zeichen).
+- Schritt-Texte, `group_tips` und Variationen (`text`) dürfen einfach formatiert sein: Zeilenumbruch (`\n`), Leerzeile = neuer Absatz, Zeile mit `- ` = Aufzählung, `1. ` = Nummerierung, `**fett**`, `*kursiv*`. Sparsam einsetzen – die Karte hat wenig Platz.
 - Preise: Zahlen in Euro (`2.49`). Für Zutaten erst mit `products --search` den Ladenpreis nachsehen.
 
 ## Abstimmen mit dem Nutzer (öffentlich sichtbar!)

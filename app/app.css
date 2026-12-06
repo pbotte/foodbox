@@ -411,3 +411,14 @@ td input, td select { margin: 0; padding: 6px 8px; }
 .vx-time { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .vx-track { height: 10px; cursor: pointer; }
 .vx-time span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Formatierte Rezepttexte (text.js): Absätze, Listen, fett/kursiv */
+.fbtext p { margin: 0 0 .5em; }
+.fbtext p:last-child { margin-bottom: 0; }
+.fbtext ul, .fbtext ol { margin: .3em 0; padding-left: 1.4em; }
+.fbtext li { margin: .15em 0; }
+span.fbtext:has(> p, > ul, > ol) { display: block; }
+.tipline { margin: 0 0 .6em; }
+.fmtbar { display: flex; gap: 2px; margin-bottom: 3px; }
+.fmtbar button { min-width: 32px; height: 28px; padding: 0 8px; border: 1px solid var(--linie); border-radius: 6px; background: #fff; color: inherit; font-size: .9rem; cursor: pointer; }
+.fmtbar button:hover { background: var(--creme); }
