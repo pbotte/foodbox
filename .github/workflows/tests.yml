@@ -1,0 +1,50 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: PHP ${{ matrix.php }} / Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - php: "8.1"      # Mindestversion laut app/README.md
+            python: "3.10"  # Mindestversion laut README.md
+          - php: "8.5"
+            python: "3.13"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo, pdo_sqlite, mbstring, fileinfo
+          coverage: none
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      # Ohne PHP würden die Tests nur übersprungen statt fehlzuschlagen.
+      - name: PHP prüfen
+        run: |
+          php -v
+          php -m | grep -qi '^pdo_sqlite$' || { echo "pdo_sqlite fehlt"; exit 1; }
+
+      - name: Tests
+        run: python -m unittest discover -s tests -v

@@ -120,6 +120,8 @@ python3 -m unittest discover -s tests
 
 Braucht nur PHP (mit `pdo_sqlite`) und Python 3.10+, keine weiteren Pakete. Die Tests kopieren `app/` in ein Temp-Verzeichnis, richten sie dort per `install.php` mit SQLite ein und prüfen gegen `php -S` die API (Anmeldung, Rechte, Rezepte, Uploads, Kommentar-Freigabe, Nutzer, API-Schlüssel), die Kommandozeile `cli/foodbox.py`, die Nachrüstung alter Datenbanken und die PHP-Hilfsfunktionen. Das Repository selbst bleibt unverändert. Der Browser-Teil (`app.js`, Video-Export) ist nicht abgedeckt.
 
+GitHub Actions ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) führt die Tests bei jedem Push auf `main` und bei Pull Requests aus, jeweils mit der Mindestversion (PHP 8.1, Python 3.10) und einer aktuellen Version.
+
 ## Installation beim Hoster
 
 1. Datenbank (MySQL/MariaDB) beim Hoster anlegen.
