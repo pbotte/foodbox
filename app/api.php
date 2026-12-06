@@ -165,6 +165,15 @@ try {
             q('UPDATE fb_recipes SET status = ?, updated_at = ? WHERE id = ?', [empty($in['publish']) ? 'entwurf' : 'fertig', now(), $id]);
             json_out(['recipe' => load_recipe($id)]);
 
+        case 'recipe_collage':
+            // Alle Zutatenfotos auf der Karte zu einem Bild zusammenfassen (an/aus)
+            need_post();
+            require_anleger();
+            $id = (int)($in['id'] ?? 0);
+            recipe_exists($id);
+            q('UPDATE fb_recipes SET zutaten_collage = ?, updated_at = ? WHERE id = ?', [empty($in['on']) ? 0 : 1, now(), $id]);
+            json_out(['recipe' => load_recipe($id)]);
+
         case 'recipe_delete':
             need_post();
             require_anleger();

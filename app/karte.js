@@ -13,7 +13,13 @@ function seiten(r) {
   const lang = core.length > LANG_AB ? ' lang' : '';
   const bild = (slot, stepId) => r.media.filter((m) => m.kind === 'image' && m.slot === slot && (stepId == null || m.step_id === stepId));
   const cover = bild('cover').pop();
-  const zutatenBild = bild('zutaten').pop();
+  const zutatenBilder = bild('zutaten');
+  const zutatenBild = zutatenBilder[zutatenBilder.length - 1];
+  // Collage: bis zu 4 Fotos in der Reihenfolge der Shotliste; sonst nur das letzte Foto
+  const collage = r.zutaten_collage && zutatenBilder.length > 1 ? zutatenBilder.slice(0, 4) : null;
+  const zutatenFoto = collage
+    ? `<div class="platzhalter zutatenfoto mit-bild collage n${collage.length}">${collage.map((m) => `<img src="${esc(m.url)}" alt="">`).join('')}</div>`
+    : `<div class="platzhalter zutatenfoto${zutatenBild ? ' mit-bild' : ''}">${zutatenBild ? `<img src="${esc(zutatenBild.url)}" alt="">` : 'Foto aller Zutaten<br>(beim Testkochen<br>aufnehmen)'}</div>`;
   const preis = (i) => i.price_text ? `<span class="menge">${esc(i.price_text)}</span>`
     : i.price == null ? '<span class="menge fehlt">Preis fehlt</span>' : `<span class="menge">${euro(i.price)}</span>`;
   const held = cover
@@ -67,7 +73,7 @@ function seiten(r) {
         ${r.pantry ? `<div class="vorrat">Aus dem Vorrat: ${esc(r.pantry)}</div>` : ''}
         ${opt.length ? `<div class="optional"><div class="kicker">Optional dazu</div><ul>${opt.map((i) => `<li><span>${esc(i.name)}</span>${preis(i)}</li>`).join('')}</ul></div>` : ''}
       </div>
-      <div class="platzhalter zutatenfoto${zutatenBild ? ' mit-bild' : ''}">${zutatenBild ? `<img src="${esc(zutatenBild.url)}" alt="">` : 'Foto aller Zutaten<br>(beim Testkochen<br>aufnehmen)'}</div>
+      ${zutatenFoto}
     </div>
     <div class="fuss">
       <div class="qr">${qr}</div>

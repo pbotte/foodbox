@@ -1540,13 +1540,14 @@ async function viewShots(id) {
   const vid = (l) => l.filter((m) => m.kind === 'video');
   const badge = (ok, text) => h('span', { class: 'sbadge' + (ok ? ' ok' : '') }, ok ? '✓ ' : '○ ', text);
   // Ein Eintrag: Status, Titel, Hinweis, vorhandene Fotos/Clips, Aufnahme-Knöpfe
-  const shot = ({ status, title, fmt, badges, hint, meta, list, opts }) => h('div', { class: 'shot' },
+  const shot = ({ status, title, fmt, badges, hint, meta, list, opts, extra }) => h('div', { class: 'shot' },
     h('div', { class: 'st ' + status }, status === 'ok' ? '✓' : status === 'half' ? '◐' : '○'),
     h('div', {},
       h('h3', {}, title, fmt && h('span', { class: 'fmt' }, fmt)),
       badges && h('div', { class: 'sbadges' }, badges),
       h('div', { class: 'muted small' }, hint),
       mediaStrip(r, list, { onChange: reload }),
+      extra,
       h('div', { class: 'row', style: { marginTop: '6px' } }, captureButtons(meta, reload, { ...opts, compact: true }))));
 
   const cardShots = [
@@ -1555,7 +1556,16 @@ async function viewShots(id) {
       meta: { recipe_id: id, slot: 'cover' }, list: mediaOf(r, 'cover'), opts: { video: false } }),
     shot({ status: img(mediaOf(r, 'zutaten')).length ? 'ok' : 'no', title: 'Alle Zutaten', fmt: 'quer',
       hint: 'Alles aus der Tüte nebeneinander auf hellem Untergrund, direkt von oben.',
-      meta: { recipe_id: id, slot: 'zutaten' }, list: mediaOf(r, 'zutaten'), opts: { video: false } }),
+      meta: { recipe_id: id, slot: 'zutaten' }, list: mediaOf(r, 'zutaten'), opts: { video: false },
+      // Ab zwei Fotos: alle zusammen als Collage auf die Karte statt nur des letzten
+      extra: img(mediaOf(r, 'zutaten')).length > 1 && h('label', { class: 'collage-opt' },
+        h('input', { type: 'checkbox', checked: !!r.zutaten_collage, onchange: async (e) => {
+          const on = e.target.checked;
+          try {
+            await act(() => api('recipe_collage', { body: { id, on } }), on ? 'Karte zeigt alle Zutatenfotos' : 'Karte zeigt nur ein Zutatenfoto');
+          } catch { e.target.checked = !on; }
+        } }),
+        'Alle Fotos zu einem Bild für die Karte zusammenfassen') }),
   ];
   // Pro Schritt Fotos und Clips gemeinsam: Foto (quer) für die Karte, Clip (9:16) fürs Reel
   let stepPhotos = 0, stepClips = 0;

@@ -263,6 +263,25 @@ class RecipeTest(Base):
 
         self.assertEqual(self.admin.post("recipe_publish", {"id": 999999, "publish": True}).status, 404)
 
+    def test_zutaten_collage(self):
+        rec = self.new_recipe()
+        self.assertFalse(rec["zutaten_collage"])
+        r = self.admin.post("recipe_collage", {"id": rec["id"], "on": True})
+        self.assertEqual(r.status, 200, r.text)
+        self.assertTrue(r.json["recipe"]["zutaten_collage"])
+        # Speichern ohne das Feld (z. B. per CLI) lässt den Haken stehen
+        body = recipe_body(); body["id"] = rec["id"]
+        self.assertTrue(self.admin.post("recipe_save", {"recipe": body}).json["recipe"]["zutaten_collage"])
+        # Mitgeschickt wird es übernommen
+        body["zutaten_collage"] = False
+        self.assertFalse(self.admin.post("recipe_save", {"recipe": body}).json["recipe"]["zutaten_collage"])
+        self.assertEqual(self.admin.post("recipe_collage", {"id": 999999, "on": True}).status, 404)
+
+        u, pw = self.new_user()
+        v = SRV.client()
+        v.login(u["email"], pw)
+        self.assertEqual(v.post("recipe_collage", {"id": rec["id"], "on": True}).status, 403)
+
     def test_viewer_cannot_edit(self):
         u, pw = self.new_user()
         viewer = SRV.client()

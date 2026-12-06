@@ -43,6 +43,8 @@ function recipe_row_out(array $r): array
     $out = ['id' => (int)$r['id'], 'nr' => int_or_null($r['nr']), 'portions' => (int)$r['portions'],
         'created_at' => $r['created_at'], 'updated_at' => $r['updated_at']];
     foreach (RECIPE_TEXT_FIELDS as $f) $out[$f] = $r[$f];
+    // Zutatenfotos auf der Karte als Collage statt nur das letzte Foto
+    $out['zutaten_collage'] = !empty($r['zutaten_collage']);
     foreach (['target_groups', 'group_tips', 'variations'] as $f) {
         $out[$f] = json_decode((string)$r[$f], true) ?: [];
     }
@@ -148,6 +150,8 @@ function save_recipe(array $in, array $user): int
         if ($t || $x) $vars[] = ['title' => $t ?? '', 'text' => $x ?? ''];
     }
     $vals['variations'] = json_encode($vars, JSON_UNESCAPED_UNICODE);
+    // Nur ändern, wenn mitgeschickt – sonst würde z. B. ein Speichern per CLI den Haken löschen
+    if (array_key_exists('zutaten_collage', $in)) $vals['zutaten_collage'] = empty($in['zutaten_collage']) ? 0 : 1;
     $vals['updated_at'] = now();
 
     $pdo = db();

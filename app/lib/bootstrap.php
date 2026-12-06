@@ -236,6 +236,15 @@ function migrate(): void
         }
     }
     try {
+        q('SELECT zutaten_collage FROM fb_recipes WHERE 1 = 0');
+    } catch (PDOException $e) {
+        try {
+            db()->exec('ALTER TABLE fb_recipes ADD COLUMN zutaten_collage INT NOT NULL DEFAULT 0');
+        } catch (PDOException $e2) {
+            // Spalte gibt es schon
+        }
+    }
+    try {
         q('SELECT timer FROM fb_steps WHERE 1 = 0');
     } catch (PDOException $e) {
         try {
@@ -259,7 +268,7 @@ function schema_statements(string $driver): array
             prep_time VARCHAR(50) NULL, cook_time VARCHAR(50) NULL, cook_label VARCHAR(50) NULL, equipment VARCHAR(300) NULL,
             pantry VARCHAR(300) NULL, target_groups TEXT NULL, group_tips TEXT NULL, variations TEXT NULL,
             video_url VARCHAR(500) NULL, accent VARCHAR(20) NULL, status VARCHAR(20) NOT NULL DEFAULT 'entwurf',
-            created_by INT NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL)",
+            zutaten_collage INT NOT NULL DEFAULT 0, created_by INT NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL)",
         "fb_ingredients (id $pk, recipe_id INT NOT NULL, pos INT NOT NULL, amount VARCHAR(50) NULL,
             name VARCHAR(200) NOT NULL, price DECIMAL(8,2) NULL, price_text VARCHAR(50) NULL, optional INT NOT NULL DEFAULT 0)",
         "fb_steps (id $pk, recipe_id INT NOT NULL, pos INT NOT NULL, text TEXT NOT NULL, minutes INT NULL, timer INT NOT NULL DEFAULT 0)",
