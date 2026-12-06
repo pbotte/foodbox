@@ -346,15 +346,19 @@ td input, td select { margin: 0; padding: 6px 8px; }
 @keyframes einblenden { from { background: rgba(30,25,15,0); } }
 
 /* Lightbox & Toast */
-.lightbox { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; }
+.lightbox { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
+.lightbox > * { max-width: 100%; flex-shrink: 0; }
+/* Zu hoch für den Bildschirm: oben anfangen und scrollen statt oben abschneiden */
+.lightbox > :first-child { margin-top: auto; }
+.lightbox > :last-child { margin-bottom: auto; }
 .lightbox img, .lightbox video { max-height: 78vh; max-width: 100%; border-radius: 8px; }
 .lightbox .row { margin-top: 12px; justify-content: center; }
 .lightbox .capin { max-width: 520px; margin-top: 12px; }
-.lightbox.trimming img, .lightbox.trimming video { max-height: 58vh; }
-.lightbox .lb-trim { color: #fff; text-align: center; }
+.lightbox.trimming img, .lightbox.trimming video { max-height: 50vh; }
+.lightbox .lb-trim { color: #fff; text-align: center; width: 100%; max-width: 520px; }
 .lightbox .lb-trim .row { margin-top: 8px; }
 .lightbox .lb-trim label { color: #fff; display: inline-flex; align-items: center; gap: 4px; }
-.lightbox .lb-tnum { width: 5.5em; margin: 0; padding: 4px 6px; }
+.lightbox .lb-tnum { width: 4.5em; margin: 0; padding: 4px 6px; }
 .lightbox .lb-tinfo { color: #bbb; font-size: .9rem; margin-top: 6px; }
 .lightbox .lb-cap { color: #fff; margin-top: 12px; font-size: 1.05rem; text-align: center; }
 .toast { position: fixed; left: 50%; bottom: calc(90px + var(--safe-b)); transform: translateX(-50%); background: var(--tinte); color: #fff; padding: 10px 16px; border-radius: 10px; z-index: 60; max-width: 90vw; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
