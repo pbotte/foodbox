@@ -204,5 +204,14 @@ async function pdfZeigen(blob, r) {
       return;
     } catch (e) { /* weiter mit dem eingebetteten PDF */ }
   }
+  if (WEBKIT) {
+    // iOS-Safari zeigt PDFs im iframe oft gar nicht (graue Fläche) – das PDF direkt als Seite öffnen,
+    // dann erscheint Safaris eigener PDF-Viewer mit allen Seiten und Teilen-Knopf.
+    let weg = false;
+    addEventListener('pagehide', () => { weg = true; }, { once: true });
+    setTimeout(() => { if (!weg) pdfEinbetten(blob); }, 3000);
+    location.replace(URL.createObjectURL(blob));
+    return;
+  }
   pdfEinbetten(blob);
 }
